@@ -1,0 +1,38 @@
+# Build outputs
+bin/
+obj/
+dist/
+*.pdb
+*.exe
+*.dll
+*.pri
+*.appx
+*.msix
+*.msixbundle
+
+# Visual Studio / VS Code
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# .NET
+*.cache
+*.log
+*.tmp
+
+# Freebuff
+.freebuff/
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Tool binaries (bundled, large)
+*.sys
+SCEWIN_64.exe
+amifldrv64.sys
+amigendrv64.sys

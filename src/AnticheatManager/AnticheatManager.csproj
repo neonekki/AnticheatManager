@@ -1,0 +1,92 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <RootNamespace>AnticheatManager</RootNamespace>
+    <AssemblyName>AnticheatManager</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWinUI>true</UseWinUI>
+    <!-- Required even for unpackaged builds: with this disabled, publish omits
+         AnticheatManager.pri and the app exits before showing a window. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SatelliteResourceLanguages>en-US</SatelliteResourceLanguages>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.Management.Infrastructure" Version="3.0.0" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.4654" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.DWrite" Version="1.8.25122902" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="1.8.260803003" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="8.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\..\SCEWIN_64.exe" Link="tools\SCEWIN_64.exe" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\amifldrv64.sys" Link="tools\amifldrv64.sys" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\amigendrv64.sys" Link="tools\amigendrv64.sys" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Strip non-en-us MUI locales, compile-time winmd metadata, and unused SDK extras -->
+  <Target Name="DebloatWindowsAppSdkPayloads"
+          AfterTargets="AddMicrosoftWindowsAppSDKPayloadFilesFromComponents;AddMicrosoftWindowsAppSDKPayloadFilesFromMsix"
+          BeforeTargets="AssignTargetPaths;GetCopyToOutputDirectoryItems;CoreCompile">
+    <ItemGroup>
+      <_DebloatRemove Include="@(None)"
+                      Condition="'%(None.Extension)' == '.mui' and !$([System.String]::Copy('%(None.Link)').StartsWith('en-us\', System.StringComparison.OrdinalIgnoreCase))" />
+      <_DebloatRemove Include="@(None)"
+                      Condition="'%(None.Extension)' == '.winmd'" />
+      <_DebloatRemove Include="@(None)"
+                      Condition="'%(None.Filename)%(None.Extension)' == 'RestartAgent.exe'
+                              or '%(None.Filename)%(None.Extension)' == 'PushNotificationsLongRunningTask.ProxyStub.dll'
+                              or '%(None.Filename)%(None.Extension)' == 'map.html'" />
+      <None Remove="@(_DebloatRemove)" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="CleanDebloatedOutDir" AfterTargets="CopyFilesToOutputDirectory">
+    <ItemGroup>
+      <_OutJunk Include="$(TargetDir)*.winmd" />
+      <_OutJunk Include="$(TargetDir)RestartAgent.exe" />
+      <_OutJunk Include="$(TargetDir)PushNotificationsLongRunningTask.ProxyStub.dll" />
+      <_OutJunk Include="$(TargetDir)Microsoft.UI.Xaml\Assets\map.html" />
+      <_OutJunkMui Include="$(TargetDir)*\*.mui" Exclude="$(TargetDir)en-us\*.mui" />
+    </ItemGroup>
+    <Delete Files="@(_OutJunk);@(_OutJunkMui)" />
+    <ItemGroup>
+      <_OutLocaleDirs Include="@(_OutJunkMui->'%(RootDir)%(Directory)')" />
+    </ItemGroup>
+    <RemoveDir Directories="@(_OutLocaleDirs->Distinct())" />
+  </Target>
+
+  <Target Name="CleanDebloatedPublishDir" AfterTargets="Publish">
+    <ItemGroup>
+      <_PublishJunk Include="$(PublishDir)*.winmd" />
+      <_PublishJunk Include="$(PublishDir)RestartAgent.exe" />
+      <_PublishJunk Include="$(PublishDir)PushNotificationsLongRunningTask.ProxyStub.dll" />
+      <_PublishJunk Include="$(PublishDir)Microsoft.UI.Xaml\Assets\map.html" />
+      <_PublishJunkMui Include="$(PublishDir)*\*.mui" Exclude="$(PublishDir)en-us\*.mui" />
+    </ItemGroup>
+    <Delete Files="@(_PublishJunk);@(_PublishJunkMui)" />
+    <ItemGroup>
+      <_PublishLocaleDirs Include="@(_PublishJunkMui->'%(RootDir)%(Directory)')" />
+    </ItemGroup>
+    <RemoveDir Directories="@(_PublishLocaleDirs->Distinct())" />
+  </Target>
+
+</Project>
