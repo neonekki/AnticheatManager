@@ -72,13 +72,11 @@ public sealed class AnticheatServiceManager
         var disabled = starts.Values.Any(value => value == 4);
 
         var running = false;
-        var anyRunning = false;
         foreach (var name in names)
         {
             if (await IsRunningAsync(name))
             {
                 running = true;
-                anyRunning = true;
             }
         }
 
@@ -88,7 +86,7 @@ public sealed class AnticheatServiceManager
             return $"{name} (Start={start}{DescribeStart(start)})";
         }));
 
-        if (!anyRunning && !disabled)
+        if (!running && !disabled)
         {
             detail += "  —  no service currently running";
         }
@@ -135,8 +133,7 @@ public sealed class AnticheatServiceManager
 
                 try
                 {
-                    using var services = OpenServices();
-                    using var key = services?.OpenSubKey(name, writable: true);
+                    using var key = OpenServiceKey(name, writable: true);
                     if (key is null)
                     {
                         steps.Add(StepResult.Fail($"disable {name}", "could not open service key"));
@@ -169,8 +166,7 @@ public sealed class AnticheatServiceManager
 
             try
             {
-                using var services = OpenServices();
-                using var key = services?.OpenSubKey(name, writable: true);
+                using var key = OpenServiceKey(name, writable: true);
                 if (key is null)
                 {
                     steps.Add(StepResult.Fail($"enable {name}", "could not open service key"));
@@ -221,6 +217,12 @@ public sealed class AnticheatServiceManager
     {
         using var baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
         return baseKey.OpenSubKey(ServicesRoot);
+    }
+
+    private static RegistryKey? OpenServiceKey(string name, bool writable)
+    {
+        using var baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+        return baseKey.OpenSubKey($@"{ServicesRoot}\{name}", writable);
     }
 
     private static int GetStartValue(string name)

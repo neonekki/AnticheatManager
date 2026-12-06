@@ -141,8 +141,8 @@
             <!-- Title Bar Quick Actions -->
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,0,8,0">
                 <ProgressRing Width="15" Height="15" Foreground="{StaticResource TextPrimaryBrush}"
-                              IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
-                              Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
+                              IsActive="{x:Bind ViewModel.IsAnyBusy, Mode=OneWay}"
+                              Visibility="{x:Bind ViewModel.IsAnyBusy, Mode=OneWay}" />
                 <Button Click="Refresh_Click" IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
                         Background="Transparent" BorderThickness="0" Padding="9,5" CornerRadius="7"
                         ToolTipService.ToolTip="Refresh system state">
@@ -224,7 +224,7 @@
                     <StackPanel Spacing="10">
                         <Grid>
                             <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                <TextBlock Text="ONE-CLICK PROFILES" Style="{StaticResource SectionTitleStyle}" VerticalAlignment="Center" />
+                                <TextBlock Text="PROFILES" Style="{StaticResource SectionTitleStyle}" VerticalAlignment="Center" />
                                 <Border CornerRadius="5" Padding="7,2" Background="#16161C" BorderBrush="#262630" BorderThickness="1">
                                     <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}">
                                         <Run Text="CURRENT: " />
@@ -269,7 +269,7 @@
                                                 </Border>
                                                 <StackPanel VerticalAlignment="Center">
                                                     <TextBlock Text="Normal" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                                                    <TextBlock Text="Daily / max FPS" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
+                                                    <TextBlock Text="Max FPS · Daily" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
                                                 </StackPanel>
                                             </StackPanel>
                                             <Border HorizontalAlignment="Right" VerticalAlignment="Top" CornerRadius="5" Padding="7,2"
@@ -321,7 +321,7 @@
                                                 </Border>
                                                 <StackPanel VerticalAlignment="Center">
                                                     <TextBlock Text="FACEIT" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                                                    <TextBlock Text="Competitive CS2" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
+                                                    <TextBlock Text="CS2 Competitive" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
                                                 </StackPanel>
                                             </StackPanel>
                                             <Border HorizontalAlignment="Right" VerticalAlignment="Top" CornerRadius="5" Padding="7,2"
@@ -347,7 +347,7 @@
 
                             <!-- Riot Vanguard (Valorant) Preset -->
                             <Button x:Name="PresetValorantCard" Grid.Column="2" Tag="Valorant" Click="Preset_Click"
-                                    ToolTipService.ToolTip="Valorant preset: Vanguard ON, FACEIT OFF. Security follows your VALSEC setting (see Behaviour and Storage)."
+                                    ToolTipService.ToolTip="Vanguard ON, FACEIT OFF. Security follows your VALSEC setting below."
                                     IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
                                     Style="{StaticResource PresetCardButtonStyle}"
                                     Loaded="InteractiveCard_Loaded" SizeChanged="InteractiveCard_SizeChanged"
@@ -373,7 +373,7 @@
                                                     <FontIcon Glyph="&#xE7FC;" FontSize="15" Foreground="#FB7185" />
                                                 </Border>
                                                 <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="Riot Vanguard" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                                    <TextBlock Text="Vanguard" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
                                                     <TextBlock Text="Valorant" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
                                                 </StackPanel>
                                             </StackPanel>
@@ -512,8 +512,8 @@
                                 <Border Style="{StaticResource SubCardStyle}">
                                     <Grid>
                                         <StackPanel>
-                                            <TextBlock Text="VBS (Virtualization Security)" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                                            <TextBlock Text="Windows hardware isolation layer" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" />
+                                            <TextBlock Text="VBS" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                            <TextBlock Text="Virtualization-based security" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" />
                                         </StackPanel>
                                         <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" VerticalAlignment="Center">
                                             <Border Style="{StaticResource StatusPillBorderStyle}" Background="{x:Bind ViewModel.VbsBgBrush, Mode=OneWay}">
@@ -531,8 +531,8 @@
                                 <Border Style="{StaticResource SubCardStyle}">
                                     <Grid>
                                         <StackPanel>
-                                            <TextBlock Text="HVCI (Memory Integrity)" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                                            <TextBlock Text="Protects kernel drivers in memory" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" />
+                                            <TextBlock Text="HVCI" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                            <TextBlock Text="Memory Integrity" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" />
                                         </StackPanel>
                                         <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" VerticalAlignment="Center">
                                             <Border Style="{StaticResource StatusPillBorderStyle}" Background="{x:Bind ViewModel.HvciBgBrush, Mode=OneWay}">
@@ -564,7 +564,10 @@
                             <Grid>
                                 <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                                     <FontIcon Glyph="&#xE964;" FontSize="14" Foreground="{StaticResource TextPrimaryBrush}" />
-                                    <TextBlock Text="BIOS / Firmware Settings" Style="{StaticResource CardHeadingStyle}" />
+                                    <TextBlock Text="BIOS / Firmware" Style="{StaticResource CardHeadingStyle}" />
+                                    <ProgressRing Width="13" Height="13" Foreground="{StaticResource AccentCyanBrush}"
+                                                  IsActive="{x:Bind ViewModel.IsBiosBusy, Mode=OneWay}"
+                                                  Visibility="{x:Bind ViewModel.IsBiosBusy, Mode=OneWay}" />
                                     <Border CornerRadius="5" Padding="7,2" Background="#16161C" BorderBrush="#262630" BorderThickness="1">
                                         <TextBlock Text="{x:Bind ViewModel.CpuPlatform, Mode=OneWay}" FontSize="10" FontWeight="Bold"
                                                    CharacterSpacing="60" Foreground="{StaticResource TextPrimaryBrush}" />
@@ -725,7 +728,7 @@
                         <StackPanel Spacing="12">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon Glyph="&#xE713;" FontSize="14" Foreground="{StaticResource TextPrimaryBrush}" />
-                                <TextBlock Text="Behaviour &amp; Storage" Style="{StaticResource CardHeadingStyle}" />
+                                <TextBlock Text="Settings &amp; Data" Style="{StaticResource CardHeadingStyle}" />
                             </StackPanel>
 
                             <Grid ColumnSpacing="10">
@@ -742,15 +745,13 @@
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Spacing="3">
                                             <StackPanel Orientation="Horizontal" Spacing="6">
-                                                <TextBlock Text="Valorant: flagged-account security (VALSEC)" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                                <TextBlock Text="Valorant Security (VALSEC)" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
                                                 <Border CornerRadius="4" Padding="5,1" Background="#16161C" BorderBrush="#262630" BorderThickness="1" VerticalAlignment="Center">
                                                     <TextBlock Text="SETTING" FontSize="9" FontWeight="Bold" CharacterSpacing="60"
                                                                Foreground="{StaticResource TextTertiaryBrush}" />
                                                 </Border>
                                             </StackPanel>
-                                            <TextBlock Text="Only matters if your Valorant account gets flagged. Vanguard then requires extra security (VBS, HVCI, IOMMU, SVM/VT-x, NX) to let you play."
-                                                       FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
-                                            <TextBlock Text="ON = turn that security on (use only if you're flagged and Valorant demands it). OFF = max FPS / lowest overhead (Vanguard still runs). If you're unsure, leave OFF — you can google your error code to confirm."
+                                            <TextBlock Text="Only turn ON if Riot Vanguard flags your account and requires VBS/HVCI. Leave OFF for maximum FPS."
                                                        FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
                                         </StackPanel>
                                         <ToggleSwitch Grid.Column="1" MinWidth="0" OnContent="On" OffContent="Off"
@@ -760,7 +761,7 @@
 
                                 <Border Grid.Column="1" Style="{StaticResource SubCardStyle}">
                                     <StackPanel Spacing="4">
-                                        <TextBlock Text="Firmware write strategy" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                        <TextBlock Text="BIOS Write Mode" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
                                         <TextBlock Text="{x:Bind ViewModel.BiosCapabilitySummary, Mode=OneWay}" FontSize="11"
                                                    Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
                                     </StackPanel>
@@ -773,7 +774,7 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Spacing="3">
-                                    <TextBlock Text="STATE &amp; BACKUP DIRECTORY" Style="{StaticResource SectionTitleStyle}" />
+                                    <TextBlock Text="DATA &amp; LOGS" Style="{StaticResource SectionTitleStyle}" />
                                     <TextBlock Text="{x:Bind ViewModel.DataDirectory, Mode=OneWay}" FontFamily="Consolas" FontSize="12"
                                                Foreground="{StaticResource TextSecondaryBrush}" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                                     <TextBlock FontFamily="Consolas" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" IsTextSelectionEnabled="True"
@@ -893,13 +894,15 @@
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                <Button Click="RebootToBios_Click" IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" Style="{StaticResource SubtleButtonStyle}">
+                <Button Click="RebootToBios_Click" IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" Style="{StaticResource SubtleButtonStyle}"
+                        ToolTipService.ToolTip="Restart directly into UEFI/BIOS firmware setup">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon Glyph="&#xE964;" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
                         <TextBlock Text="Reboot to BIOS" FontSize="12" />
                     </StackPanel>
                 </Button>
-                <Button Click="Reboot_Click" IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" Style="{StaticResource AccentButtonStyle}" CornerRadius="9" Padding="15,8">
+                <Button Click="Reboot_Click" IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" Style="{StaticResource AccentButtonStyle}" CornerRadius="9" Padding="15,8"
+                        ToolTipService.ToolTip="Restart Windows to apply pending security or anticheat changes">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon Glyph="&#xE7E8;" FontSize="12" />
                         <TextBlock Text="Reboot Now" FontSize="12" FontWeight="SemiBold" />

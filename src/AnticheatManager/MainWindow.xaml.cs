@@ -29,6 +29,9 @@ public sealed partial class MainWindow : Window
     private readonly SolidColorBrush _presetDefaultBg = new(Color.FromArgb(230, 11, 11, 15));
     private readonly SolidColorBrush _presetHoverBg = new(Color.FromArgb(245, 20, 20, 27));
     private readonly SolidColorBrush _presetDefaultBorder = new(Color.FromArgb(255, 35, 35, 44));
+    private readonly SolidColorBrush _normalActiveBorder = new(Color.FromArgb(145, 52, 211, 153));
+    private readonly SolidColorBrush _faceitActiveBorder = new(Color.FromArgb(145, 255, 85, 0));
+    private readonly SolidColorBrush _valorantActiveBorder = new(Color.FromArgb(145, 255, 70, 85));
     private readonly SolidColorBrush _normalGlowBorder = new(Color.FromArgb(210, 52, 211, 153));
     private readonly SolidColorBrush _faceitGlowBorder = new(Color.FromArgb(210, 255, 85, 0));
     private readonly SolidColorBrush _valorantGlowBorder = new(Color.FromArgb(210, 255, 70, 85));
@@ -47,7 +50,9 @@ public sealed partial class MainWindow : Window
         ConfigureWindowChrome();
 
         ViewModel.FilteredLog.CollectionChanged += OnLogChanged;
+        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
         SelectTab(0);
+        UpdatePresetBorders();
         _ready = true;
 
         _ = ViewModel.InitializeAsync();
@@ -157,8 +162,34 @@ public sealed partial class MainWindow : Window
 
         button.Scale = Vector3.One;
         button.Background = _presetDefaultBg;
-        button.BorderBrush = _presetDefaultBorder;
+        button.BorderBrush = GetRestingPresetBorder(button.Tag as string);
     }
+
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MainViewModel.IsNormalPresetActive)
+            or nameof(MainViewModel.IsFaceitPresetActive)
+            or nameof(MainViewModel.IsValorantPresetActive)
+            or nameof(MainViewModel.ActivePresetLabel))
+        {
+            UpdatePresetBorders();
+        }
+    }
+
+    private void UpdatePresetBorders()
+    {
+        PresetNormalCard.BorderBrush = GetRestingPresetBorder("Normal");
+        PresetFaceitCard.BorderBrush = GetRestingPresetBorder("Faceit");
+        PresetValorantCard.BorderBrush = GetRestingPresetBorder("Valorant");
+    }
+
+    private SolidColorBrush GetRestingPresetBorder(string? tag) => tag switch
+    {
+        "Normal" when ViewModel.IsNormalPresetActive => _normalActiveBorder,
+        "Faceit" when ViewModel.IsFaceitPresetActive => _faceitActiveBorder,
+        "Valorant" when ViewModel.IsValorantPresetActive => _valorantActiveBorder,
+        _ => _presetDefaultBorder
+    };
 
     private void PresetCard_PointerPressed(object sender, PointerRoutedEventArgs e)
     {
@@ -220,9 +251,9 @@ public sealed partial class MainWindow : Window
     {
         var dialog = new ContentDialog
         {
-            Title = "Enable all Windows security?",
-            Content = "Turns on VBS and Memory Integrity (HVCI). A reboot is required afterwards. Firmware is also updated if BIOS writes are enabled.",
-            PrimaryButtonText = "Enable All",
+            Title = "Turn Windows security on?",
+            Content = "Enables VBS and Memory Integrity (HVCI). Requires a reboot.",
+            PrimaryButtonText = "Turn On",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close,
             RequestedTheme = ElementTheme.Dark,
@@ -239,9 +270,9 @@ public sealed partial class MainWindow : Window
     {
         var dialog = new ContentDialog
         {
-            Title = "Disable all Windows security?",
-            Content = "Turns off VBS and Memory Integrity (HVCI). Reduces protection but lowers overhead. A reboot is required afterwards.",
-            PrimaryButtonText = "Disable All",
+            Title = "Turn Windows security off?",
+            Content = "Disables VBS and Memory Integrity (HVCI) for lower overhead. Requires a reboot.",
+            PrimaryButtonText = "Turn Off",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close,
             RequestedTheme = ElementTheme.Dark,
@@ -309,7 +340,7 @@ public sealed partial class MainWindow : Window
         var dialog = new ContentDialog
         {
             Title = "Turn all BIOS security on?",
-            Content = "Enables IOMMU/VT-d, SVM/VT-x and NX/XD in firmware. A full power cycle is required afterwards. BIOS writes must be enabled.",
+            Content = $"Enables {ViewModel.IommuLabel}, {ViewModel.VirtualizationLabel}, and {ViewModel.NxLabel} in BIOS. Requires a full power cycle (shut down, then power on).",
             PrimaryButtonText = "All On",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close,
@@ -328,7 +359,7 @@ public sealed partial class MainWindow : Window
         var dialog = new ContentDialog
         {
             Title = "Turn all BIOS security off?",
-            Content = "Disables IOMMU/VT-d, SVM/VT-x and NX/XD in firmware. A full power cycle is required afterwards.",
+            Content = $"Disables {ViewModel.IommuLabel}, {ViewModel.VirtualizationLabel}, and {ViewModel.NxLabel} in BIOS. Requires a full power cycle (shut down, then power on).",
             PrimaryButtonText = "All Off",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close,
@@ -372,11 +403,9 @@ public sealed partial class MainWindow : Window
         var definition = ViewModel.GetDefinition(preset);
         var dialog = new ContentDialog
         {
-            Title = $"Apply {definition.Name} preset?",
-            Content = $"This will configure: {definition.Summary}.\n\n"
-                      + "Firmware writes are best-effort and may require manual BIOS steps. "
-                      + "Windows-side changes always apply. A reboot is required afterwards.",
-            PrimaryButtonText = "Apply Preset",
+            Title = $"Apply {definition.Name}?",
+            Content = $"{definition.Summary}.\n\nWindows and anticheat settings apply immediately. A reboot is required for changes to take effect.",
+            PrimaryButtonText = "Apply",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
             RequestedTheme = ElementTheme.Dark,
@@ -426,9 +455,9 @@ public sealed partial class MainWindow : Window
     {
         var dialog = new ContentDialog
         {
-            Title = "Reboot now?",
-            Content = "The computer restarts in 5 seconds. Save any open work first.",
-            PrimaryButtonText = "Reboot",
+            Title = "Restart Windows?",
+            Content = "Your PC will restart in 5 seconds. Save any open work first.",
+            PrimaryButtonText = "Restart",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close,
             RequestedTheme = ElementTheme.Dark,
@@ -445,9 +474,9 @@ public sealed partial class MainWindow : Window
     {
         var dialog = new ContentDialog
         {
-            Title = "Reboot to firmware setup?",
-            Content = "The computer restarts immediately and goes directly into UEFI/BIOS setup. Save any open work first.",
-            PrimaryButtonText = "Reboot to BIOS",
+            Title = "Restart to BIOS?",
+            Content = "Your PC will restart immediately into UEFI/BIOS setup. Save any open work first.",
+            PrimaryButtonText = "Restart to BIOS",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close,
             RequestedTheme = ElementTheme.Dark,

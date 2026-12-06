@@ -7,6 +7,8 @@ public sealed class DynamicScewinBackend : IBiosBackend
 {
     private readonly string _toolDirectory;
     private readonly string _workingDirectory;
+    private (bool Success, string Text, Encoding Encoding, bool HasBom, string Detail)? _cachedExport;
+    private DateTime _cachedAtUtc;
 
     public DynamicScewinBackend(string toolDirectory, string workingDirectory)
     {
@@ -29,14 +31,14 @@ public sealed class DynamicScewinBackend : IBiosBackend
             return false;
         }
 
-        var export = await ExportAsync(ct);
+        var export = await ExportAsync(ct, forceRefresh: false);
         return export.Success;
     }
 
     public async Task<BiosStatus> GetStatusAsync(CancellationToken ct = default)
     {
         var board = FirmwareInfo.GetBoardInfo();
-        var export = await ExportAsync(ct);
+        var export = await ExportAsync(ct, forceRefresh: false);
 
         if (!export.Success)
         {
@@ -75,7 +77,7 @@ public sealed class DynamicScewinBackend : IBiosBackend
 
     public async Task<BiosApplyResult> SetSecurityAsync(bool enable, CancellationToken ct = default)
     {
-        var export = await ExportAsync(ct);
+        var export = await ExportAsync(ct, forceRefresh: false);
         if (!export.Success)
         {
             return BiosApplyResult.Failed($"SCEWIN export failed: {export.Detail}");
@@ -106,7 +108,7 @@ public sealed class DynamicScewinBackend : IBiosBackend
 
     public async Task<BiosApplyResult> SetOptionAsync(BiosSetting setting, bool enable, CancellationToken ct = default)
     {
-        var export = await ExportAsync(ct);
+        var export = await ExportAsync(ct, forceRefresh: false);
         if (!export.Success)
         {
             return BiosApplyResult.Failed($"SCEWIN export failed: {export.Detail}");
@@ -198,6 +200,8 @@ public sealed class DynamicScewinBackend : IBiosBackend
                 ? "read-back unavailable"
                 : verified ? $"verified {desired.Text}" : $"still reports {actual}");
 
+        _cachedExport = null;
+
         if (!string.IsNullOrWhiteSpace(output))
         {
             detail += $" ({output})";
@@ -264,9 +268,12 @@ public sealed class DynamicScewinBackend : IBiosBackend
 
         if (!import.Success)
         {
+            _cachedExport = null;
             return BiosApplyResult.Failed(
                 $"SCEWIN import failed (exit {import.ExitCode}): {ProcessRunner.Trim(import.Output)}");
         }
+
+        _cachedExport = null;
 
         var summary = string.Join("; ", messages);
         var detail = $"{summary} [{string.Join(" | ", diffs)}]";
@@ -282,7 +289,7 @@ public sealed class DynamicScewinBackend : IBiosBackend
 
         if (verifySetting is { } setting)
         {
-            var verify = await ExportAsync(ct);
+            var verify = await ExportAsync(ct, forceRefresh: true);
             if (verify.Success)
             {
                 var (_, patterns) = BiosCatalog.Get(setting);
@@ -302,8 +309,17 @@ public sealed class DynamicScewinBackend : IBiosBackend
         return BiosApplyResult.Ok(detail);
     }
 
-    private async Task<(bool Success, string Text, Encoding Encoding, bool HasBom, string Detail)> ExportAsync(CancellationToken ct)
+    private async Task<(bool Success, string Text, Encoding Encoding, bool HasBom, string Detail)> ExportAsync(
+        CancellationToken ct,
+        bool forceRefresh = true)
     {
+        if (!forceRefresh
+            && _cachedExport is { Success: true } cached
+            && DateTime.UtcNow - _cachedAtUtc < TimeSpan.FromSeconds(5))
+        {
+            return cached;
+        }
+
         if (!File.Exists(Executable))
         {
             return (false, "", Encoding.UTF8, false, "SCEWIN_64.exe not found");
@@ -343,7 +359,10 @@ public sealed class DynamicScewinBackend : IBiosBackend
         {
             var (text, encoding) = TextFileIo.ReadWithEncoding(exportPath);
             var hasBom = HasPreamble(exportPath, encoding);
-            return (true, text, encoding, hasBom, "ok");
+            var ok = (true, text, encoding, hasBom, "ok");
+            _cachedExport = ok;
+            _cachedAtUtc = DateTime.UtcNow;
+            return ok;
         }
         catch (Exception ex)
         {

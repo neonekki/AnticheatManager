@@ -1,87 +1,156 @@
-# 🛡️ Anticheat Manager
+<div align="center">
 
-A modern Windows desktop app (WinUI 3 + .NET 8) that gives you one-click control over the BIOS, Windows security, and anticheat services that games and anticheat software care about — plus a manual fallback for hardware where automatic BIOS writes aren't possible.
+<img src="assets/hero.jpg" alt="Anticheat Manager Hero Banner" width="100%" />
 
-![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?logo=windows)
-![.NET](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet)
-![WinUI](https://img.shields.io/badge/WinUI-3-00BCF2)
-![License](https://img.shields.io/badge/license-MIT-green)
+<br />
+<br />
+
+# ✦ Anticheat Manager
+
+### Competitive Anticheat, VBS/HVCI & BIOS Switcher for Windows
+
+One-click control over **BIOS virtualization**, **Windows VBS / HVCI**, and **kernel anticheat services** — built in **WinUI 3** with a true OLED-black interface and safe, reversible state management.
+
+<br />
+
+[![Download Latest Release](https://img.shields.io/badge/Download-Latest%20Release-38BDF8?style=for-the-badge&logo=github&logoColor=09090B&labelColor=F4F4F5)](https://github.com/neonekki/anticheat-manager/releases/latest)
+![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011%20(x64)-09090B?style=for-the-badge&logo=windows11&logoColor=38BDF8&labelColor=131318)
+![.NET](https://img.shields.io/badge/.NET-8.0-09090B?style=for-the-badge&logo=dotnet&logoColor=A78BFA&labelColor=131318)
+![WinUI 3](https://img.shields.io/badge/WinUI-3%20OLED-09090B?style=for-the-badge&logoColor=34D399&labelColor=131318)
+![License](https://img.shields.io/badge/License-MIT-09090B?style=for-the-badge&logoColor=FBBF24&labelColor=131318)
+
+<br />
+
+[Download](#-download) · [Profiles](#-one-click-profiles) · [Features](#-core-capabilities) · [Architecture](#-architecture) · [Build](#-building-from-source) · [Safety](#-safety--limitations)
+
+</div>
 
 ---
 
-## ✨ Features
+## 📦 Download
 
-- **One-click presets** — `Normal`, `FACEIT`, `Valorant`, each with a clear summary of what it changes before applying.
-- **Windows-side security toggles** (100% portable, no BIOS needed):
-  - BCD hypervisor launch type (`auto` / `off`)
-  - VBS + HVCI (DeviceGuard registry)
-  - Live status via CIM (`Win32_DeviceGuard`)
-- **Anticheat service manager** — enable/disable FACEIT AC and Riot Vanguard with JSON-backed startup restoration.
-- **Tiered BIOS management** (`IBiosBackend`) with graceful fallback:
-  1. OEM WMI providers (Lenovo / HP / Dell) — driverless, HVCI-safe
-  2. Dynamic AMI SCEWIN export/modify/import — no static profile files
-  3. Read-only hardware inspection + guided manual fallback with "Reboot to UEFI"
-- **Live action log** with filtered view and per-component status cards (BIOS, Windows security, anticheats).
-- **VALSEC** flagged-account security mode (configurable per Valorant preset).
-- **Reboot helpers** — Reboot Now / Reboot to BIOS.
+Grab the latest self-contained Windows x64 build from the [**Releases page**](https://github.com/neonekki/anticheat-manager/releases/latest):
+
+1. Download **`AnticheatManager-win-x64.zip`** and extract it anywhere.
+2. Run **`AnticheatManager.exe`** *(prompts for Administrator rights to manage kernel services and DeviceGuard settings)*.
+3. *(Optional)* For AMI Aptio runtime BIOS writes, place `SCEWIN_64.exe`, `amifldrv64.sys`, and `amigendrv64.sys` into a `tools\` folder next to `AnticheatManager.exe`.
+
+---
+
+## ⚡ One-Click Profiles
+
+Switch your entire machine between daily max-FPS gaming and strict competitive anticheat configurations in a single click — with a clear confirmation summary before anything is touched.
+
+| Profile | Target Use | Windows & Firmware Security | FACEIT AC | Riot Vanguard |
+| :--- | :--- | :---: | :---: | :---: |
+| 🟢 **Normal** | Daily use & maximum FPS (lowest overhead) | `OFF` | `OFF` | `OFF` |
+| 🟠 **FACEIT** | Competitive CS2 | `ON` *(VBS + HVCI + BIOS)* | `ON` | `OFF` |
+| 🔴 **Riot Vanguard** | Valorant *(respects `VALSEC` toggle)* | `VALSEC` *(OFF by default)* | `OFF` | `ON` |
+
+> [!TIP]
+> **About `VALSEC` (Valorant Security):** By default, the **Valorant** preset leaves VBS/HVCI off for maximum FPS while keeping Vanguard active. If your account is flagged and Vanguard explicitly requires virtualization security, flip **VALSEC** on in *Behaviour & Storage* and the Valorant preset will enable it automatically.
+
+---
+
+## ✨ Core Capabilities
+
+- **Windows Security Suite (No BCD Edits)**
+  - Toggles **VBS** (`EnableVirtualizationBasedSecurity`) and **HVCI / Memory Integrity** (`HypervisorEnforcedCodeIntegrity`) via the Windows registry.
+  - Queries live enforcement state through CIM (`Win32_DeviceGuard`) and automatically detects when a **reboot is required** for live state to match saved settings.
+  - **Boot Configuration Data (BCD) is never modified.**
+- **Reversible Anticheat Service Manager**
+  - Cleanly stops and disables **FACEIT AC** and **Riot Vanguard (`vgc` / `vgk`)** or restores them without uninstalling anything.
+  - Snapshots original `Start` registry values to JSON before disabling so re-enabling restores your exact previous configuration.
+- **Tiered BIOS / Firmware Engine (`IBiosBackend`)**
+  - Dynamically inspects **IOMMU / Intel VT-d**, **SVM / Intel VT-x**, **NX / XD**, and **Secure Boot** status, adapting labels to your CPU vendor (AMD vs. Intel).
+  - Never aborts Windows-side changes if firmware writes are locked or unsupported — falls back gracefully to guided manual steps and a one-click **Reboot to BIOS** helper.
+- **Live Activity Log & Diagnostics**
+  - Color-coded operation transcript with a **Warnings & Errors** filter, clipboard copy, and persistent `action.log` stored in `%ProgramData%\AnticheatManager`.
+
+---
 
 ## 🏗️ Architecture
 
+<div align="center">
+  <img src="assets/architecture.jpg" alt="Layered Security Architecture: Firmware, Windows Kernel, Anticheat Services" width="82%" />
+</div>
+
+<br />
+
+Anticheat Manager coordinates three independent layers through an MVVM architecture (`CommunityToolkit.Mvvm`). Each layer reports status and handles errors independently so a firmware lock never blocks OS-level or service-level changes.
+
+```mermaid
+flowchart LR
+    A["BiosBackendResolver"] --> B{"OEM Vendor?"}
+    B -- "Lenovo / HP / Dell" --> C["OemWmiBackend\n(Driverless · HVCI-Safe)"]
+    C -- "Unavailable" --> D{"SCEWIN_64.exe\nPresent?"}
+    B -- "Other / Custom" --> D
+    D -- "AMI Aptio NVRAM Writable" --> E["DynamicScewinBackend\n(Dynamic Export / Import)"]
+    D -- "Locked / Missing" --> F["ReadOnlyFallbackBackend\n(Telemetry + Manual Steps)"]
 ```
+
+### Project Layout
+
+```text
 src/AnticheatManager/
-├── Models/          # AppSettings, LogEntry, Preset, status models
+├── Models/                 # AppSettings, LogEntry, Preset, StatusModels
 ├── Services/
-│   ├── Bios/        # IBiosBackend + implementations
-│   ├── WindowsSecurityService.cs
+│   ├── Bios/               # IBiosBackend, BiosBackendResolver, OEM WMI, Dynamic SCEWIN, Fallback
 │   ├── AnticheatServiceManager.cs
-│   └── SettingsService.cs
-├── ViewModels/      # MainViewModel (CommunityToolkit.Mvvm)
-└── MainWindow.xaml  # WinUI 3 UI
+│   ├── WindowsSecurityService.cs
+│   ├── SettingsService.cs
+│   └── ProcessRunner.cs
+├── ViewModels/             # MainViewModel (CommunityToolkit.Mvvm)
+├── App.xaml                # True OLED Black / Carbon Gray theme resources
+└── MainWindow.xaml         # WinUI 3 single-page dashboard & activity log
 ```
 
-MVVM via `CommunityToolkit.Mvvm`. BIOS backends implement a common `IBiosBackend` interface so the UI never aborts Windows-side changes when firmware writes fail.
+---
 
-## 🚀 Getting Started
+## 🛠️ Building from Source
 
 ### Prerequisites
 
-- Windows 10 19041+ / Windows 11
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
-- [Windows App SDK](https://learn.microsoft.com/windows/apps/windows-app-sdk/) (restored via NuGet)
-- Visual Studio 2022 17.8+ with the **Windows application development** workload
+- **OS:** Windows 10 (19041+) or Windows 11 (x64)
+- **SDK:** [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+- **IDE / Workload:** Visual Studio 2022 17.8+ with the **Windows application development** workload (or `dotnet` CLI with Windows App SDK NuGet restore)
 
 ### Build
 
-```bash
+```powershell
 cd src/AnticheatManager
 dotnet build -c Release
 ```
 
-### Publish (self-contained, unpackaged)
+### Publish (Self-Contained, Unpackaged)
 
-```bash
+```powershell
 cd src/AnticheatManager
 dotnet publish -c Release
 # Output: src/AnticheatManager/bin/Release/net8.0-windows10.0.19041.0/win-x64/publish/
 ```
 
-The published `AnticheatManager.exe` requires administrator rights (embedded `app.manifest`).
+The published `AnticheatManager.exe` embeds `app.manifest` and requests **administrator privileges** (`requireAdministrator`) to manage kernel services, DeviceGuard registry keys, and firmware interfaces.
 
-### BIOS tooling (optional, for AMI backend)
+### Optional: AMI SCEWIN Tooling
 
-The AMI backend needs `SCEWIN_64.exe` + `amifldrv64.sys` + `amigendrv64.sys` (AMI Aptio tools) placed at the repository root. They are not bundled here for licensing reasons. Without them the app still works via OEM WMI backends or the read-only manual fallback.
+For dynamic NVRAM writes on supported AMI Aptio motherboards, place `SCEWIN_64.exe`, `amifldrv64.sys`, and `amigendrv64.sys` at the repository root before building (excluded from the repo for licensing reasons). Without them, the app still works seamlessly via **OEM WMI** or **Read-Only + Guided Manual Fallback**.
 
-## ⚠️ Safety Notes
+---
 
-- This app modifies **BIOS NVRAM, BCD, and kernel service registry keys**. Run only on machines you own.
-- Always create a system restore point / BIOS backup before applying presets.
-- BIOS writes may be blocked by HVCI / Secure Boot / OEM firmware locks — the app reports these separately and falls back to guided manual steps.
-- Kernel drivers (`amifldrv64.sys`) may be blocked by the Windows Vulnerable Driver Blocklist when HVCI is enabled.
+## ⚠️ Safety & Limitations
 
-## 📄 License
+- **System-level changes:** This tool modifies **BIOS NVRAM** (when enabled and supported), **DeviceGuard registry keys**, and **kernel service `Start` values**. Run only on machines you own.
+- **Create a backup first:** Always create a Windows Restore Point and note your current BIOS configuration before applying firmware presets.
+- **HVCI & driver blocklist:** Kernel flash drivers (`amifldrv64.sys`) may be blocked by the Windows Vulnerable Driver Blocklist when Memory Integrity (HVCI) is active. Disable *Auto BIOS writes* in the app or use the *Reboot to BIOS* button if your board blocks runtime NVRAM writes.
+- **Power cycle for firmware:** CPU virtualization (`SVM` / `Intel VT-x`) and `IOMMU` changes saved to NVRAM often require a **full power cycle** (shut down, then power on) rather than a warm restart.
 
-MIT — see [LICENSE](LICENSE).
+---
 
-## 🙏 Acknowledgements
+<div align="center">
 
-Built on [WinUI 3](https://github.com/microsoft/microsoft-ui-xaml), [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet), and the AMI Setup Control Environment (SCEWIN) for dynamic BIOS option discovery.
+MIT License · See [LICENSE](LICENSE) for details.
+
+Built with [WinUI 3](https://github.com/microsoft/microsoft-ui-xaml) & [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet)
+
+</div>

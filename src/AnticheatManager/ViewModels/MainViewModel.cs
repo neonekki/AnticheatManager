@@ -67,13 +67,13 @@ public partial class MainViewModel : ObservableObject
         SecuritySuiteBrush = _mutedFg;
         SecuritySuiteBgBrush = _mutedBg;
 
-                StatusLine = "Starting…";
-        LastLogMessage = "Initializing system inspection…";
+        StatusLine = "Starting…";
+        LastLogMessage = "Starting system scan…";
         BiosBackendText = "Detecting…";
         BiosBackendBadgeText = "SCANNING";
         BoardInfo = "—";
         BiosVersion = "—";
-        CpuPlatform = "Checking…";
+        CpuPlatform = "Detecting…";
         CpuName = "";
         VirtualizationLabel = "SVM / Intel VT-x";
         IommuLabel = "IOMMU / Intel VT-d";
@@ -89,12 +89,12 @@ public partial class MainViewModel : ObservableObject
         PendingRebootText = "Checking…";
         PendingRebootBadgeText = "CHECKING";
         FaceitStatus = "—";
-        FaceitDetail = "Scanning services…";
+        FaceitDetail = "Checking…";
         VanguardStatus = "—";
-        VanguardDetail = "Scanning services…";
+        VanguardDetail = "Checking…";
         SecuritySuiteBadgeText = "SCANNING";
-        SecuritySuiteSummary = "Checking Windows security & firmware…";
-        BiosCapabilitySummary = "Detecting firmware interface…";
+        SecuritySuiteSummary = "Checking Windows security…";
+        BiosCapabilitySummary = "Detecting BIOS interface…";
 
         _initializing = false;
     }
@@ -109,6 +109,8 @@ public partial class MainViewModel : ObservableObject
     public partial string LastLogMessage { get; set; }
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
+    [ObservableProperty]
+    public partial bool IsBiosBusy { get; set; }
 
     [ObservableProperty]
     public partial string BiosBackendText { get; set; }
@@ -261,9 +263,11 @@ public partial class MainViewModel : ObservableObject
 
     public bool IsIdle => !IsBusy;
 
+    public bool IsAnyBusy => IsBusy || IsBiosBusy;
+
     public bool CanWriteBios => AttemptBiosWrites && _bios is { IsReadOnly: false };
 
-    public bool CanToggleBios => CanWriteBios && !IsBusy;
+    public bool CanToggleBios => CanWriteBios && !IsBiosBusy;
 
     public string DataDirectory => _workingDirectory;
 
@@ -335,7 +339,7 @@ public partial class MainViewModel : ObservableObject
             (HvciBrush, HvciBgBrush) = ws.HvciRunning ? (_greenFg, _greenBg) : (_roseFg, _roseBg);
 
             PendingReboot = ws.PendingReboot;
-            PendingRebootText = ws.PendingReboot ? "Reboot required — live state differs from settings" : "In sync with saved settings";
+            PendingRebootText = ws.PendingReboot ? "Reboot needed to apply changes" : "Everything in sync";
             PendingRebootBadgeText = ws.PendingReboot ? "REBOOT NEEDED" : "IN SYNC";
             (PendingRebootBrush, PendingRebootBgBrush) = ws.PendingReboot ? (_amberFg, _amberBg) : (_greenFg, _greenBg);
 
@@ -345,11 +349,91 @@ public partial class MainViewModel : ObservableObject
                 : $"{board.Vendor} · {board.Board}";
             BiosVersion = string.IsNullOrWhiteSpace(board.BiosVersion) ? "unknown" : board.BiosVersion;
             CpuPlatform = FirmwareInfo.PlatformName;
-            CpuName = string.IsNullOrWhiteSpace(board.CpuName) ? "CPU not reported by firmware." : board.CpuName;
+            CpuName = string.IsNullOrWhiteSpace(board.CpuName) ? "CPU not reported" : board.CpuName;
             VirtualizationLabel = FirmwareInfo.VirtualizationLabel;
             IommuLabel = FirmwareInfo.IommuLabel;
             NxLabel = FirmwareInfo.NxLabel;
 
+            var faceit = await _anticheat.GetStatusAsync(AnticheatTarget.Faceit);
+            FaceitInstalled = faceit.Installed;
+            FaceitStatus = !faceit.Installed ? "NOT INSTALLED" : faceit.Disabled ? "OFF" : "ON";
+            FaceitDetail = !faceit.Installed
+                ? "Not installed"
+                : $"{(faceit.Disabled ? "Disabled" : faceit.Running ? "Running" : "Enabled")} · {faceit.Detail}";
+            FaceitOn = faceit.Enabled;
+            (FaceitBrush, FaceitBgBrush) = BadgeForAnticheat(faceit);
+
+            var vanguard = await _anticheat.GetStatusAsync(AnticheatTarget.Vanguard);
+            VanguardInstalled = vanguard.Installed;
+            VanguardStatus = !vanguard.Installed ? "NOT INSTALLED" : vanguard.Disabled ? "OFF" : "ON";
+            VanguardDetail = !vanguard.Installed
+                ? "Not installed"
+                : $"{(vanguard.Disabled ? "Disabled" : vanguard.Running ? "Running" : "Enabled")} · {vanguard.Detail}";
+            VanguardOn = vanguard.Enabled;
+            (VanguardBrush, VanguardBgBrush) = BadgeForAnticheat(vanguard);
+
+            SecurityOn = ws.VbsLiveStatus == 2 && ws.HvciRunning;
+            VbsOn = ws.VbsRegistryEnabled ?? (ws.VbsLiveStatus == 2);
+            HvciOn = ws.HvciRegistryEnabled ?? ws.HvciRunning;
+
+            if (ws.PendingReboot)
+            {
+                SecuritySuiteBadgeText = "REBOOT NEEDED";
+                SecuritySuiteSummary = "Settings updated — restart your PC to apply.";
+                (SecuritySuiteBrush, SecuritySuiteBgBrush) = (_amberFg, _amberBg);
+            }
+            else if (VbsOn && HvciOn)
+            {
+                SecuritySuiteBadgeText = "ON";
+                SecuritySuiteSummary = "VBS and Memory Integrity (HVCI) are active.";
+                (SecuritySuiteBrush, SecuritySuiteBgBrush) = (_greenFg, _greenBg);
+            }
+            else if (!VbsOn && !HvciOn)
+            {
+                SecuritySuiteBadgeText = "OFF";
+                SecuritySuiteSummary = "Virtualization security is off (max FPS).";
+                (SecuritySuiteBrush, SecuritySuiteBgBrush) = (_roseFg, _roseBg);
+            }
+            else
+            {
+                SecuritySuiteBadgeText = "PARTIAL";
+                SecuritySuiteSummary = "Only one security toggle is on. Use All On or All Off to sync.";
+                (SecuritySuiteBrush, SecuritySuiteBgBrush) = (_amberFg, _amberBg);
+            }
+
+            NotifyPresetStateChanged();
+            StatusLine = ws.PendingReboot ? "Ready · Reboot needed" : "Ready";
+        }
+        catch (Exception ex)
+        {
+            StatusLine = "Refresh failed";
+            AddLog($"Refresh failed: {ex.Message}", LogLevel.Error);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        if (!IsBiosBusy)
+        {
+            await RefreshBiosAsync();
+        }
+    }
+
+    /// <summary>
+    /// Lightweight refresh that only re-reads BIOS/firmware status under <see cref="IsBiosBusy"/>,
+    /// leaving the rest of the UI responsive.
+    /// </summary>
+    public async Task RefreshBiosAsync()
+    {
+        if (IsBiosBusy)
+        {
+            return;
+        }
+
+        IsBiosBusy = true;
+        try
+        {
             if (_bios is null)
             {
                 _bios = await BiosBackendResolver.ResolveAsync(_toolDirectory, _workingDirectory);
@@ -376,13 +460,11 @@ public partial class MainViewModel : ObservableObject
             BiosSvmOn = bios.Svm == "On";
             BiosNxOn = bios.Nx == "On";
 
-            // Firmware values only become live after a full power cycle, so say so instead of
-            // letting a saved-but-inactive setting look like a failed one.
             var liveSvm = bios.Svm == "On"
                 ? await Task.Run(FirmwareInfo.QueryProcessorVirtualizationFirmwareEnabled)
                 : null;
             var rebootNotice = liveSvm == "Off"
-                ? "SVM / VT-x is saved in firmware, but Windows still reports CPU virtualization as off. A full power cycle (shut down, then power on) is required before any firmware change takes effect."
+                ? "CPU virtualization is saved in BIOS, but Windows still sees it as off. Shut down and power back on (full power cycle) to apply."
                 : null;
 
             var notice = string.Join(" ", new[] { bios.Notice, rebootNotice }.Where(text => !string.IsNullOrWhiteSpace(text)));
@@ -404,7 +486,7 @@ public partial class MainViewModel : ObservableObject
             if (biosSignature != _biosSignature)
             {
                 _biosSignature = biosSignature;
-                AddLog($"BIOS {bios.Backend}: IOMMU={bios.Iommu}, SVM={bios.Svm}, NX={bios.Nx}");
+                AddLog($"BIOS ({bios.Backend}): IOMMU={bios.Iommu}, SVM={bios.Svm}, NX={bios.Nx}");
                 if (!string.IsNullOrWhiteSpace(bios.Notice))
                 {
                     AddLog(bios.Notice, LogLevel.Warning);
@@ -416,133 +498,7 @@ public partial class MainViewModel : ObservableObject
                 }
             }
 
-            var faceit = await _anticheat.GetStatusAsync(AnticheatTarget.Faceit);
-            FaceitInstalled = faceit.Installed;
-            FaceitStatus = !faceit.Installed ? "NOT INSTALLED" : faceit.Disabled ? "OFF" : "ON";
-            FaceitDetail = !faceit.Installed
-                ? "Not installed — no FACEIT services found."
-                : $"{(faceit.Disabled ? "Disabled" : faceit.Running ? "Running" : "Enabled, not running")} · {faceit.Detail}";
-            FaceitOn = faceit.Enabled;
-            (FaceitBrush, FaceitBgBrush) = BadgeForAnticheat(faceit);
-
-            var vanguard = await _anticheat.GetStatusAsync(AnticheatTarget.Vanguard);
-            VanguardInstalled = vanguard.Installed;
-            VanguardStatus = !vanguard.Installed ? "NOT INSTALLED" : vanguard.Disabled ? "OFF" : "ON";
-            VanguardDetail = !vanguard.Installed
-                ? "Not installed — vgc / vgk services not found."
-                : $"{(vanguard.Disabled ? "Disabled" : vanguard.Running ? "Running" : "Enabled, not running")} · {vanguard.Detail}";
-            VanguardOn = vanguard.Enabled;
-            (VanguardBrush, VanguardBgBrush) = BadgeForAnticheat(vanguard);
-
-            SecurityOn = ws.VbsLiveStatus == 2 && ws.HvciRunning;
-            VbsOn = ws.VbsRegistryEnabled ?? (ws.VbsLiveStatus == 2);
-            HvciOn = ws.HvciRegistryEnabled ?? ws.HvciRunning;
-
-            if (ws.PendingReboot)
-            {
-                SecuritySuiteBadgeText = "REBOOT NEEDED";
-                SecuritySuiteSummary = "Registry settings were updated — restart your PC for live security state to match.";
-                (SecuritySuiteBrush, SecuritySuiteBgBrush) = (_amberFg, _amberBg);
-            }
-            else if (VbsOn && HvciOn)
-            {
-                SecuritySuiteBadgeText = "PROTECTED";
-                SecuritySuiteSummary = "VBS and Memory Integrity (HVCI) are both enabled and active.";
-                (SecuritySuiteBrush, SecuritySuiteBgBrush) = (_greenFg, _greenBg);
-            }
-            else if (!VbsOn && !HvciOn)
-            {
-                SecuritySuiteBadgeText = "OFF";
-                SecuritySuiteSummary = "Virtualization security is off (lowest overhead for normal gaming).";
-                (SecuritySuiteBrush, SecuritySuiteBgBrush) = (_roseFg, _roseBg);
-            }
-            else
-            {
-                SecuritySuiteBadgeText = "PARTIAL";
-                SecuritySuiteSummary = "Only part of Windows security is enabled. Use Enable All or Disable All to sync.";
-                (SecuritySuiteBrush, SecuritySuiteBgBrush) = (_amberFg, _amberBg);
-            }
-
-            BiosCapabilitySummary = !AttemptBiosWrites
-                ? "Automatic BIOS writes are turned off in Settings. Windows security still updates normally."
-                : bios.ReadOnly
-                    ? "Your motherboard only exposes read-only BIOS telemetry. Use the Reboot to BIOS button below if you need to change firmware toggles."
-                    : $"Automatic firmware writes are active via {bios.Backend}.";
-
-            NotifyPresetStateChanged();
-            StatusLine = ws.PendingReboot ? "Ready · Reboot pending" : "Ready";
-        }
-        catch (Exception ex)
-        {
-            StatusLine = "Status refresh failed";
-            AddLog($"Refresh failed: {ex.Message}", LogLevel.Error);
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
-
-    /// <summary>
-    /// Lightweight refresh that only re-reads firmware/BIOS status, avoiding the expensive
-    /// full system scan (WMI board info, anticheat services, Windows security) that
-    /// <see cref="RefreshAsync"/> performs. Used after BIOS-only changes so the UI stays snappy.
-    /// </summary>
-    public async Task RefreshBiosAsync()
-    {
-        if (IsBusy)
-        {
-            return;
-        }
-
-        IsBusy = true;
-        try
-        {
-            if (_bios is null)
-            {
-                _bios = await BiosBackendResolver.ResolveAsync(_toolDirectory, _workingDirectory);
-            }
-
-            var bios = await _bios.GetStatusAsync();
-            OnPropertyChanged(nameof(CanWriteBios));
-            OnPropertyChanged(nameof(CanToggleBios));
-
-            BiosBackendText = bios.Backend;
-            BiosBackendBadgeText = bios.ReadOnly ? "READ-ONLY" : "WRITABLE";
-            (BiosBackendBrush, BiosBackendBgBrush) = bios.ReadOnly ? (_amberFg, _amberBg) : (_cyanFg, _cyanBg);
-
-            BiosIommu = bios.Iommu;
-            (BiosIommuBrush, BiosIommuBgBrush) = BadgeForToggle(bios.Iommu);
-            BiosSvm = bios.Svm;
-            (BiosSvmBrush, BiosSvmBgBrush) = BadgeForToggle(bios.Svm);
-            BiosNx = bios.Nx;
-            (BiosNxBrush, BiosNxBgBrush) = BadgeForToggle(bios.Nx);
-            SecureBoot = bios.SecureBoot;
-            (SecureBootBrush, SecureBootBgBrush) = BadgeForToggle(bios.SecureBoot);
-
-            BiosIommuOn = bios.Iommu == "On";
-            BiosSvmOn = bios.Svm == "On";
-            BiosNxOn = bios.Nx == "On";
-
-            BiosNotice = bios.Notice ?? "";
-            HasBiosNotice = !string.IsNullOrWhiteSpace(bios.Notice);
-
-            ManualActionItems.Clear();
-            foreach (var action in bios.ManualActions)
-            {
-                ManualActionItems.Add(action);
-            }
-
-            HasManualActions = ManualActionItems.Count > 0;
-            ManualActions = bios.ManualActions.Count == 0
-                ? ""
-                : string.Join("\n", bios.ManualActions.Select(action => "• " + action));
-
-            BiosCapabilitySummary = !AttemptBiosWrites
-                ? "Automatic BIOS writes are turned off in Settings. Windows security still updates normally."
-                : bios.ReadOnly
-                    ? "Your motherboard only exposes read-only BIOS telemetry. Use the Reboot to BIOS button below if you need to change firmware toggles."
-                    : $"Automatic firmware writes are active via {bios.Backend}.";
+            UpdateBiosCapabilitySummary(bios.ReadOnly, bios.Backend);
         }
         catch (Exception ex)
         {
@@ -550,7 +506,7 @@ public partial class MainViewModel : ObservableObject
         }
         finally
         {
-            IsBusy = false;
+            IsBiosBusy = false;
         }
     }
 
@@ -562,32 +518,34 @@ public partial class MainViewModel : ObservableObject
         }
 
         IsBusy = true;
+        var failures = 0;
+
+        try
+        {
+            failures = await SetSecurityCoreAsync(enable);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        if (refresh)
+        {
+            await RefreshAsync();
+        }
+        StatusLine = failures == 0
+            ? "Security applied — reboot required"
+            : "Security applied with errors — see log";
+    }
+
+    private async Task<int> SetSecurityCoreAsync(bool enable, bool runBiosAsync = true)
+    {
         StatusLine = enable ? "Turning security on…" : "Turning security off…";
         AddLog($"Security → {(enable ? "On" : "Off")}");
         var failures = 0;
 
         try
         {
-            if (AttemptBiosWrites)
-            {
-                _bios ??= await BiosBackendResolver.ResolveAsync(_toolDirectory, _workingDirectory);
-                var result = await _bios.SetSecurityAsync(enable);
-
-                if (result.Success)
-                {
-                    AddLog($"BIOS: {result.Message}", LogLevel.Success);
-                }
-                else
-                {
-                    AddLog($"BIOS: {result.Message}", result.Unsupported ? LogLevel.Warning : LogLevel.Error);
-                    failures += result.Unsupported ? 0 : 1;
-                }
-            }
-            else
-            {
-                AddLog("BIOS writes are disabled in settings — firmware left untouched.", LogLevel.Info);
-            }
-
             var steps = await _windows.ApplyAsync(enable);
             foreach (var step in steps)
             {
@@ -607,18 +565,59 @@ public partial class MainViewModel : ObservableObject
             failures++;
             AddLog($"Security change failed: {ex.Message}", LogLevel.Error);
         }
-        finally
+
+        if (runBiosAsync)
         {
-            IsBusy = false;
+            if (AttemptBiosWrites)
+            {
+                _ = ApplyBiosSecurityInBackgroundAsync(enable);
+            }
+            else
+            {
+                AddLog("Auto BIOS writes is off — firmware left unchanged.", LogLevel.Info);
+            }
         }
 
-        if (refresh)
+        return failures;
+    }
+
+    private async Task ApplyBiosSecurityInBackgroundAsync(bool enable)
+    {
+        if (IsBiosBusy)
         {
-            await RefreshAsync();
+            AddLog("BIOS write already in progress — skipped.", LogLevel.Warning);
+            return;
         }
-        StatusLine = failures == 0
-            ? "Security applied — reboot required"
-            : "Security applied with errors — see log";
+
+        IsBiosBusy = true;
+        try
+        {
+            _bios ??= await BiosBackendResolver.ResolveAsync(_toolDirectory, _workingDirectory);
+            if (_bios.IsReadOnly)
+            {
+                return;
+            }
+
+            var result = await _bios.SetSecurityAsync(enable);
+            if (result.Success)
+            {
+                AddLog($"BIOS: {result.Message}", LogLevel.Success);
+            }
+            else
+            {
+                AddLog($"BIOS: {result.Message}", result.Unsupported ? LogLevel.Warning : LogLevel.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            AddLog($"BIOS update failed: {ex.Message}", LogLevel.Error);
+        }
+        finally
+        {
+            IsBiosBusy = false;
+        }
+
+        await RefreshBiosAsync();
     }
 
     public async Task SetAnticheatAsync(AnticheatTarget target, bool enable, bool refresh = true)
@@ -629,6 +628,29 @@ public partial class MainViewModel : ObservableObject
         }
 
         IsBusy = true;
+        var name = AnticheatServiceManager.DisplayName(target);
+        var failures = 0;
+
+        try
+        {
+            failures = await SetAnticheatCoreAsync(target, enable);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        if (refresh)
+        {
+            await RefreshAsync();
+        }
+        StatusLine = failures == 0
+            ? $"{name} updated — reboot required"
+            : $"{name}: completed with errors — see log";
+    }
+
+    private async Task<int> SetAnticheatCoreAsync(AnticheatTarget target, bool enable)
+    {
         var name = AnticheatServiceManager.DisplayName(target);
         StatusLine = $"{name} → {(enable ? "enable" : "disable")}";
         AddLog($"{name} → {(enable ? "Enable" : "Disable")}");
@@ -655,18 +677,8 @@ public partial class MainViewModel : ObservableObject
             failures++;
             AddLog($"{name} change failed: {ex.Message}", LogLevel.Error);
         }
-        finally
-        {
-            IsBusy = false;
-        }
 
-        if (refresh)
-        {
-            await RefreshAsync();
-        }
-        StatusLine = failures == 0
-            ? $"{name} updated — reboot required"
-            : $"{name}: completed with errors — see log";
+        return failures;
     }
 
     public PresetDefinition GetDefinition(Preset preset) => preset switch
@@ -681,39 +693,55 @@ public partial class MainViewModel : ObservableObject
 
     public async Task ApplyPresetAsync(Preset preset)
     {
-        var definition = GetDefinition(preset);
-        AddLog($"Preset {definition.Name}: {definition.Summary}");
-
-        if (definition.Security != ChangeAction.Keep)
-        {
-            await SetSecurityAsync(definition.Security == ChangeAction.On, refresh: false);
-        }
-
-        if (definition.Faceit != ChangeAction.Keep)
-        {
-            await SetAnticheatAsync(AnticheatTarget.Faceit, definition.Faceit == ChangeAction.On, refresh: false);
-        }
-
-        if (definition.Vanguard != ChangeAction.Keep)
-        {
-            await SetAnticheatAsync(AnticheatTarget.Vanguard, definition.Vanguard == ChangeAction.On, refresh: false);
-        }
-
-        await RefreshAsync();
-        StatusLine = $"Preset {definition.Name} applied — reboot required";
-    }
-
-    public async Task SetBiosSettingAsync(BiosSetting setting, bool enable)
-    {
         if (IsBusy)
         {
             return;
         }
 
         IsBusy = true;
+        var definition = GetDefinition(preset);
+        AddLog($"Preset {definition.Name}: {definition.Summary}");
+        var failures = 0;
+
+        try
+        {
+            if (definition.Security != ChangeAction.Keep)
+            {
+                failures += await SetSecurityCoreAsync(definition.Security == ChangeAction.On);
+            }
+
+            if (definition.Faceit != ChangeAction.Keep)
+            {
+                failures += await SetAnticheatCoreAsync(AnticheatTarget.Faceit, definition.Faceit == ChangeAction.On);
+            }
+
+            if (definition.Vanguard != ChangeAction.Keep)
+            {
+                failures += await SetAnticheatCoreAsync(AnticheatTarget.Vanguard, definition.Vanguard == ChangeAction.On);
+            }
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        await RefreshAsync();
+        StatusLine = failures == 0
+            ? $"Preset {definition.Name} applied — reboot required"
+            : $"Preset {definition.Name} applied with errors — see log";
+    }
+
+    public async Task SetBiosSettingAsync(BiosSetting setting, bool enable)
+    {
+        if (IsBiosBusy)
+        {
+            return;
+        }
+
+        IsBiosBusy = true;
         var (label, _) = BiosCatalog.Get(setting);
-        StatusLine = $"{label} → {(enable ? "On" : "Off")}";
-        AddLog($"BIOS {label} → {(enable ? "Enable" : "Disable")}");
+        StatusLine = $"Saving {label} to BIOS…";
+        AddLog($"BIOS {label} → {(enable ? "On" : "Off")}");
 
         try
         {
@@ -723,8 +751,8 @@ public partial class MainViewModel : ObservableObject
 
             if (_bios.IsReadOnly)
             {
-                AddLog("BIOS backend is read-only; use Reboot to BIOS and set it manually.", LogLevel.Warning);
-                StatusLine = "BIOS is read-only — see manual steps";
+                AddLog("BIOS is read-only; use Reboot to BIOS to change it manually.", LogLevel.Warning);
+                StatusLine = "BIOS is read-only";
             }
             else
             {
@@ -734,36 +762,35 @@ public partial class MainViewModel : ObservableObject
                     : (result.Unsupported ? LogLevel.Warning : LogLevel.Error);
                 AddLog($"BIOS: {result.Message}", level);
                 StatusLine = result.Success
-                    ? $"{label} {(enable ? "on" : "off")} — saved to firmware, power cycle to apply"
-                    : $"{label} failed — see log";
+                    ? $"{label} saved — shut down & power on to apply"
+                    : $"{label} failed — see Activity log";
             }
         }
         catch (Exception ex)
         {
-            AddLog($"BIOS {label} change failed: {ex.Message}", LogLevel.Error);
-            StatusLine = $"{label} failed — see log";
+            AddLog($"BIOS {label} failed: {ex.Message}", LogLevel.Error);
+            StatusLine = $"{label} failed — see Activity log";
         }
         finally
         {
-            IsBusy = false;
+            IsBiosBusy = false;
         }
 
         await RefreshBiosAsync();
     }
 
     /// <summary>
-    /// Turns every BIOS/firmware toggle (IOMMU, SVM/VT-x, NX/XD) on or off in one pass.
-    /// Individual toggles remain available afterwards for fine-tuning.
+    /// Turns every BIOS/firmware toggle (IOMMU, SVM/VT-x, NX/XD) on or off in a single pass.
     /// </summary>
     public async Task SetAllBiosAsync(bool enable)
     {
-        if (IsBusy)
+        if (IsBiosBusy)
         {
             return;
         }
 
-        IsBusy = true;
-        StatusLine = enable ? "Turning all BIOS security on…" : "Turning all BIOS security off…";
+        IsBiosBusy = true;
+        StatusLine = enable ? "Saving all BIOS security on…" : "Saving all BIOS security off…";
         AddLog($"BIOS → {(enable ? "All On" : "All Off")}");
 
         try
@@ -774,39 +801,30 @@ public partial class MainViewModel : ObservableObject
 
             if (_bios.IsReadOnly)
             {
-                AddLog("BIOS backend is read-only; use Reboot to BIOS and set it manually.", LogLevel.Warning);
-                StatusLine = "BIOS is read-only — see manual steps";
+                AddLog("BIOS is read-only; use Reboot to BIOS to change settings manually.", LogLevel.Warning);
+                StatusLine = "BIOS is read-only";
             }
             else
             {
-                var failures = 0;
-                foreach (var setting in Enum.GetValues<BiosSetting>())
-                {
-                    var (label, _) = BiosCatalog.Get(setting);
-                    var result = await _bios.SetOptionAsync(setting, enable);
-                    var level = result.Success
-                        ? (result.Message.Contains("still reports", StringComparison.Ordinal) ? LogLevel.Warning : LogLevel.Success)
-                        : (result.Unsupported ? LogLevel.Warning : LogLevel.Error);
-                    AddLog($"BIOS {label}: {result.Message}", level);
-                    if (!result.Success && !result.Unsupported)
-                    {
-                        failures++;
-                    }
-                }
+                var result = await _bios.SetSecurityAsync(enable);
+                var level = result.Success
+                    ? (result.Message.Contains("still reports", StringComparison.Ordinal) ? LogLevel.Warning : LogLevel.Success)
+                    : (result.Unsupported ? LogLevel.Warning : LogLevel.Error);
+                AddLog($"BIOS: {result.Message}", level);
 
-                StatusLine = failures == 0
-                    ? $"All BIOS security {(enable ? "on" : "off")} — saved to firmware, power cycle to apply"
-                    : "BIOS change completed with errors — see log";
+                StatusLine = result.Success
+                    ? $"BIOS security {(enable ? "on" : "off")} — shut down & power on to apply"
+                    : "BIOS update failed — see Activity log";
             }
         }
         catch (Exception ex)
         {
-            AddLog($"BIOS all change failed: {ex.Message}", LogLevel.Error);
-            StatusLine = "BIOS change failed — see log";
+            AddLog($"BIOS update failed: {ex.Message}", LogLevel.Error);
+            StatusLine = "BIOS update failed — see Activity log";
         }
         finally
         {
-            IsBusy = false;
+            IsBiosBusy = false;
         }
 
         await RefreshBiosAsync();
@@ -981,6 +999,12 @@ public partial class MainViewModel : ObservableObject
     partial void OnIsBusyChanged(bool value)
     {
         OnPropertyChanged(nameof(IsIdle));
+        OnPropertyChanged(nameof(IsAnyBusy));
+    }
+
+    partial void OnIsBiosBusyChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsAnyBusy));
         OnPropertyChanged(nameof(CanToggleBios));
     }
 
@@ -1011,7 +1035,20 @@ public partial class MainViewModel : ObservableObject
         _settingsService.Save(_settings);
         OnPropertyChanged(nameof(CanWriteBios));
         OnPropertyChanged(nameof(CanToggleBios));
+        if (_bios is not null)
+        {
+            UpdateBiosCapabilitySummary(_bios.IsReadOnly, _bios.Name);
+        }
         AddLog($"Setting: BIOS writes {(value ? "enabled" : "disabled")}");
+    }
+
+    private void UpdateBiosCapabilitySummary(bool readOnly, string backendName)
+    {
+        BiosCapabilitySummary = !AttemptBiosWrites
+            ? "Paused — Auto BIOS writes is off. Only Windows settings will change."
+            : readOnly
+                ? "Read-only — your board doesn't allow live BIOS writes. Use Reboot to BIOS to change settings."
+                : $"Active via {backendName}.";
     }
 
     private static string ResolveToolDirectory()
