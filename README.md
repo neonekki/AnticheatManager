@@ -5,7 +5,7 @@
 <br />
 <br />
 
-# ✦ Anticheat Manager
+# ✦ AnticheatManager
 
 ### Competitive Anticheat, VBS/HVCI & BIOS Switcher for Windows
 
@@ -13,7 +13,7 @@ One-click control over **BIOS virtualization**, **Windows VBS / HVCI**, and **ke
 
 <br />
 
-[![Download Latest Release](https://img.shields.io/badge/Download-Latest%20Release-38BDF8?style=for-the-badge&logo=github&logoColor=09090B&labelColor=F4F4F5)](https://github.com/neonekki/Anticheat-Manager/releases/latest)
+[![Download Latest Release](https://img.shields.io/badge/Download-Latest%20Release-38BDF8?style=for-the-badge&logo=github&logoColor=09090B&labelColor=F4F4F5)](https://github.com/neonekki/AnticheatManager/releases/latest)
 ![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011%20(x64)-09090B?style=for-the-badge&logo=windows11&logoColor=38BDF8&labelColor=131318)
 ![.NET](https://img.shields.io/badge/.NET-8.0-09090B?style=for-the-badge&logo=dotnet&logoColor=A78BFA&labelColor=131318)
 ![WinUI 3](https://img.shields.io/badge/WinUI-3%20OLED-09090B?style=for-the-badge&logoColor=34D399&labelColor=131318)
@@ -29,7 +29,7 @@ One-click control over **BIOS virtualization**, **Windows VBS / HVCI**, and **ke
 
 ## 📦 Download
 
-Grab the latest self-contained Windows x64 build from the [**Releases page**](https://github.com/neonekki/Anticheat-Manager/releases/latest):
+Grab the latest self-contained Windows x64 build from the [**Releases page**](https://github.com/neonekki/AnticheatManager/releases/latest):
 
 1. Download **`AnticheatManager-win-x64.zip`** and extract it anywhere.
 2. Run **`AnticheatManager.exe`** *(prompts for Administrator rights to manage kernel services and DeviceGuard settings)*.
