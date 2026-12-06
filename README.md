@@ -17,7 +17,7 @@ One-click control over **BIOS virtualization**, **Windows VBS / HVCI**, and **ke
 ![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011%20(x64)-09090B?style=for-the-badge&logo=windows11&logoColor=38BDF8&labelColor=131318)
 ![.NET](https://img.shields.io/badge/.NET-8.0-09090B?style=for-the-badge&logo=dotnet&logoColor=A78BFA&labelColor=131318)
 ![WinUI 3](https://img.shields.io/badge/WinUI-3%20OLED-09090B?style=for-the-badge&logoColor=34D399&labelColor=131318)
-![License](https://img.shields.io/badge/License-MIT-09090B?style=for-the-badge&logoColor=FBBF24&labelColor=131318)
+![License](https://img.shields.io/badge/License-GPLv3-09090B?style=for-the-badge&logoColor=FBBF24&labelColor=131318)
 
 <br />
 
@@ -149,7 +149,7 @@ For dynamic NVRAM writes on supported AMI Aptio motherboards, place `SCEWIN_64.e
 
 <div align="center">
 
-MIT License · See [LICENSE](LICENSE) for details.
+GNU General Public License v3.0 · See [LICENSE](LICENSE) for details.
 
 Built with [WinUI 3](https://github.com/microsoft/microsoft-ui-xaml) & [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet)
 
