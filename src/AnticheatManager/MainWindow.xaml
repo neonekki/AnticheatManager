@@ -397,7 +397,7 @@
                     </StackPanel>
 
                     <!-- Section 2: Anticheats & Windows Security -->
-                    <Grid ColumnSpacing="14">
+                    <Grid ColumnSpacing="14" Height="330">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
@@ -405,7 +405,11 @@
 
                         <!-- Anticheats Card -->
                         <Border Grid.Column="0" Style="{StaticResource CardStyle}">
-                            <StackPanel Spacing="10">
+                            <Grid RowSpacing="10">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
                                 <Grid>
                                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                         <FontIcon Glyph="&#xE7FC;" FontSize="14" Foreground="{StaticResource TextPrimaryBrush}" />
@@ -419,6 +423,9 @@
                                         <TextBlock Text="Restore all" FontSize="11" FontWeight="SemiBold" Foreground="#34D399" />
                                     </Button>
                                 </Grid>
+
+                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,14,0" Margin="0,0,-14,0">
+                                <StackPanel Spacing="10">
 
                                 <Border Style="{StaticResource SubCardStyle}">
                                     <Grid ColumnSpacing="12">
@@ -500,7 +507,9 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                            </StackPanel>
+                                </StackPanel>
+                                </ScrollViewer>
+                            </Grid>
                         </Border>
 
                         <!-- Windows Security Card -->
@@ -509,7 +518,7 @@
                                 <Grid>
                                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                         <FontIcon Glyph="&#xE83D;" FontSize="14" Foreground="{StaticResource TextPrimaryBrush}" />
-                                        <TextBlock Text="Windows Security" Style="{StaticResource CardHeadingStyle}" />
+                                        <TextBlock Text="Core isolation" Style="{StaticResource CardHeadingStyle}" />
                                         <Border Style="{StaticResource StatusPillBorderStyle}" Background="{x:Bind ViewModel.SecuritySuiteBgBrush, Mode=OneWay}">
                                             <TextBlock Text="{x:Bind ViewModel.SecuritySuiteBadgeText, Mode=OneWay}" Style="{StaticResource StatusPillTextStyle}"
                                                        Foreground="{x:Bind ViewModel.SecuritySuiteBrush, Mode=OneWay}" />
@@ -518,24 +527,51 @@
                                     <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
                                         <Button Click="SecurityOn_Click" IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
                                                 Style="{StaticResource SubtleButtonStyle}" Padding="9,4"
-                                                ToolTipService.ToolTip="Turn VBS and HVCI on">
+                                                ToolTipService.ToolTip="Turn Memory integrity (HVCI) and VBS on">
                                             <TextBlock Text="All On" FontSize="11" FontWeight="SemiBold" Foreground="#34D399" />
                                         </Button>
                                         <Button Click="SecurityOff_Click" IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
                                                 Style="{StaticResource SubtleButtonStyle}" Padding="9,4"
-                                                ToolTipService.ToolTip="Turn VBS and HVCI off">
+                                                ToolTipService.ToolTip="Turn Memory integrity (HVCI) and VBS off">
                                             <TextBlock Text="All Off" FontSize="11" FontWeight="SemiBold" Foreground="#FB7185" />
                                         </Button>
                                     </StackPanel>
                                 </Grid>
 
                                 <Border Style="{StaticResource SubCardStyle}">
-                                    <Grid>
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
                                         <StackPanel>
-                                            <TextBlock Text="VBS" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                                            <TextBlock Text="Virtualization-based security" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" />
+                                            <TextBlock Text="Memory integrity (HVCI)" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                            <TextBlock Text="Core isolation · Hypervisor-enforced code integrity" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
                                         </StackPanel>
-                                        <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                            <Border Style="{StaticResource StatusPillBorderStyle}" Background="{x:Bind ViewModel.HvciBgBrush, Mode=OneWay}">
+                                                <TextBlock Text="{x:Bind ViewModel.HvciText, Mode=OneWay}" Style="{StaticResource StatusPillTextStyle}"
+                                                           Foreground="{x:Bind ViewModel.HvciBrush, Mode=OneWay}" />
+                                            </Border>
+                                            <ToggleSwitch MinWidth="0" OnContent="" OffContent=""
+                                                          IsOn="{x:Bind ViewModel.HvciOn, Mode=OneWay}"
+                                                          IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
+                                                          Toggled="HvciToggle_Toggled" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+
+                                <Border Style="{StaticResource SubCardStyle}">
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="Virtualization-based security (VBS)" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                            <TextBlock Text="Device Guard · Hyper-V isolation · needed by Memory integrity" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                                             <Border Style="{StaticResource StatusPillBorderStyle}" Background="{x:Bind ViewModel.VbsBgBrush, Mode=OneWay}">
                                                 <TextBlock Text="{x:Bind ViewModel.VbsText, Mode=OneWay}" Style="{StaticResource StatusPillTextStyle}"
                                                            Foreground="{x:Bind ViewModel.VbsBrush, Mode=OneWay}" />
@@ -548,24 +584,10 @@
                                     </Grid>
                                 </Border>
 
-                                <Border Style="{StaticResource SubCardStyle}">
-                                    <Grid>
-                                        <StackPanel>
-                                            <TextBlock Text="HVCI" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                                            <TextBlock Text="Memory Integrity" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" />
-                                        </StackPanel>
-                                        <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                            <Border Style="{StaticResource StatusPillBorderStyle}" Background="{x:Bind ViewModel.HvciBgBrush, Mode=OneWay}">
-                                                <TextBlock Text="{x:Bind ViewModel.HvciText, Mode=OneWay}" Style="{StaticResource StatusPillTextStyle}"
-                                                           Foreground="{x:Bind ViewModel.HvciBrush, Mode=OneWay}" />
-                                            </Border>
-                                            <ToggleSwitch MinWidth="0" OnContent="" OffContent=""
-                                                          IsOn="{x:Bind ViewModel.HvciOn, Mode=OneWay}"
-                                                          IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
-                                                          Toggled="HvciToggle_Toggled" />
-                                        </StackPanel>
-                                    </Grid>
-                                </Border>
+                                <TextBlock FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap">
+                                    Same switches as Windows Security › Device security › Core isolation. FACEIT and Vanguard may ask for
+                                    "Memory integrity", "Core isolation", "VBS" or "HVCI": these turn them on.
+                                </TextBlock>
                             </StackPanel>
                         </Border>
                     </Grid>
@@ -627,7 +649,7 @@
                                     <Grid>
                                         <StackPanel Spacing="4">
                                             <TextBlock Text="{x:Bind ViewModel.VirtualizationLabel, Mode=OneWay}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                                            <TextBlock Text="CPU virtualization" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" />
+                                            <TextBlock Text="CPU virtualization · AMD-V / VT-x" TextWrapping="Wrap" Margin="0,0,48,0" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" />
                                             <Border HorizontalAlignment="Left" Style="{StaticResource StatusPillBorderStyle}" Background="{x:Bind ViewModel.BiosSvmBgBrush, Mode=OneWay}">
                                                 <TextBlock Text="{x:Bind ViewModel.BiosSvm, Mode=OneWay}" Style="{StaticResource StatusPillTextStyle}"
                                                            Foreground="{x:Bind ViewModel.BiosSvmBrush, Mode=OneWay}" />
@@ -644,7 +666,7 @@
                                     <Grid>
                                         <StackPanel Spacing="4">
                                             <TextBlock Text="{x:Bind ViewModel.IommuLabel, Mode=OneWay}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                                            <TextBlock Text="DMA protection" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" />
+                                            <TextBlock Text="Kernel DMA protection · AMD-Vi / VT-d" TextWrapping="Wrap" Margin="0,0,48,0" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" />
                                             <Border HorizontalAlignment="Left" Style="{StaticResource StatusPillBorderStyle}" Background="{x:Bind ViewModel.BiosIommuBgBrush, Mode=OneWay}">
                                                 <TextBlock Text="{x:Bind ViewModel.BiosIommu, Mode=OneWay}" Style="{StaticResource StatusPillTextStyle}"
                                                            Foreground="{x:Bind ViewModel.BiosIommuBrush, Mode=OneWay}" />
@@ -661,7 +683,7 @@
                                     <Grid>
                                         <StackPanel Spacing="4">
                                             <TextBlock Text="{x:Bind ViewModel.NxLabel, Mode=OneWay}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                                            <TextBlock Text="Execute disable" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" />
+                                            <TextBlock Text="No-execute · Execute disable bit" TextWrapping="Wrap" Margin="0,0,48,0" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" />
                                             <Border HorizontalAlignment="Left" Style="{StaticResource StatusPillBorderStyle}" Background="{x:Bind ViewModel.BiosNxBgBrush, Mode=OneWay}">
                                                 <TextBlock Text="{x:Bind ViewModel.BiosNx, Mode=OneWay}" Style="{StaticResource StatusPillTextStyle}"
                                                            Foreground="{x:Bind ViewModel.BiosNxBrush, Mode=OneWay}" />

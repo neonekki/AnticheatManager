@@ -61,12 +61,15 @@ public sealed class AnticheatTarget
         new("eaac", "EA Javelin", new[] { "EAAntiCheat" }),
         new("esea", "ESEA", new[] { "ESEADriver" }),
         new("punkbuster", "PunkBuster", new[] { "PnkBstrA", "PnkBstrB" }, defaultStart: 2),
-        new("gameguard", "nProtect GameGuard", new[] { "npggsvc" }),
-        new("xigncode", "XIGNCODE3", new[] { "xhunter1" }),
+        new("gameguard", "nProtect GameGuard", new[] { "npggsvc", "GameMon" }),
+        new("xigncode", "XIGNCODE3", new[] { "xhunter" }),
         new("mhyprot", "HoYoverse anticheat", new[] { "mhyprot", "HoYoKProtect" }),
         new("ace", "Tencent ACE", new[] { "ACE-BASE", "ACE-GAME", "AntiCheatExpert" }),
         new("equ8", "EQU8", new[] { "EQU8_HELPER" }),
-        new("neac", "NetEase Anti-Cheat", new[] { "NeacSafe" })
+        new("neac", "NetEase Anti-Cheat", new[] { "NeacSafe" }),
+        new("denuvo", "Denuvo Anti-Cheat", new[] { "denuvo-anticheat" }),
+        new("ricochet", "Ricochet (Call of Duty)", new[] { "atvi-randgrid" }),
+        new("tenprotect", "Tencent TenProtect", new[] { "TesSafe", "TP3Helper" })
     };
 
     public static IEnumerable<AnticheatTarget> All => new[] { Faceit, Vanguard }.Concat(Others);

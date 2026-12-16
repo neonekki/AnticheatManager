@@ -134,7 +134,7 @@ The published `AnticheatManager.exe` embeds `app.manifest` and requests **admini
 
 ### Optional: AMI SCEWIN Tooling
 
-For dynamic NVRAM writes on supported AMI Aptio motherboards, place `SCEWIN_64.exe`, `amifldrv64.sys`, and `amigendrv64.sys` at the repository root before building (excluded from the repo for licensing reasons). Without them, the app still works seamlessly via **OEM WMI** or **Read-Only + Guided Manual Fallback**.
+For dynamic NVRAM writes on supported AMI Aptio motherboards, place `SCEWIN_64.exe`, `amifldrv64.sys`, and `amigendrv64.sys` in the `tools\` folder at the repository root before building (excluded from the repo for licensing reasons). Without them, the app still works seamlessly via **OEM WMI** or **Read-Only + Guided Manual Fallback**.
 
 ---
 

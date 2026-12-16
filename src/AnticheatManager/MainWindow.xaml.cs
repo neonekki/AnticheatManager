@@ -72,6 +72,7 @@ public sealed partial class MainWindow : Window
             SetTitleBar(AppTitleBar);
 
             AppWindow.Resize(new Windows.Graphics.SizeInt32(1180, 800));
+            AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico"));
 
             if (AppWindowTitleBar.IsCustomizationSupported())
             {
