@@ -466,6 +466,7 @@ public partial class MainViewModel : ObservableObject
             BiosNxOn = bios.Nx == "On";
             OnPropertyChanged(nameof(BiosIommuOn));
             OnPropertyChanged(nameof(BiosSvmOn));
+            OnPropertyChanged(nameof(BiosNxOn));
 
             var liveSvm = bios.Svm == "On"
                 ? await Task.Run(FirmwareInfo.QueryProcessorVirtualizationFirmwareEnabled)
@@ -699,12 +700,6 @@ public partial class MainViewModel : ObservableObject
     {
         if (IsBiosBusy)
         {
-            return;
-        }
-
-        if (setting == BiosSetting.Nx)
-        {
-            AddLog("NX / XD is never changed: 64-bit Windows will not boot without it.", LogLevel.Warning);
             return;
         }
 

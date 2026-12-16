@@ -338,6 +338,36 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void BiosNxToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (!_ready || sender is not ToggleSwitch toggle || toggle.IsOn == ViewModel.BiosNxOn)
+        {
+            return;
+        }
+
+        if (!toggle.IsOn)
+        {
+            var dialog = new ContentDialog
+            {
+                Title = $"Turn {ViewModel.NxLabel} off in BIOS?",
+                Content = "64-bit Windows needs NX / XD. On many boards, mostly Intel, Windows will not boot with it off until you turn it back on in BIOS setup.",
+                PrimaryButtonText = "Turn off",
+                CloseButtonText = "Cancel",
+                DefaultButton = ContentDialogButton.Close,
+                RequestedTheme = ElementTheme.Dark,
+                XamlRoot = Content.XamlRoot
+            };
+
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+            {
+                toggle.IsOn = true;
+                return;
+            }
+        }
+
+        await ViewModel.SetBiosSettingAsync(BiosSetting.Nx, toggle.IsOn);
+    }
+
     private async void FaceitToggle_Toggled(object sender, RoutedEventArgs e)
     {
         if (!_ready || sender is not ToggleSwitch toggle || toggle.IsOn == ViewModel.FaceitOn)
