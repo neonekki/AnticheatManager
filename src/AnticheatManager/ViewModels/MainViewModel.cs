@@ -456,15 +456,14 @@ public partial class MainViewModel : ObservableObject
             (BiosIommuBrush, BiosIommuBgBrush) = BadgeForToggle(bios.Iommu);
             BiosSvm = bios.Svm;
             (BiosSvmBrush, BiosSvmBgBrush) = BadgeForToggle(bios.Svm);
-            // Windows reports DEP directly; SCEWIN often matches an unrelated "NX" question.
-            BiosNx = await Task.Run(FirmwareInfo.QueryDataExecutionPrevention) ?? bios.Nx;
-            (BiosNxBrush, BiosNxBgBrush) = BadgeForToggle(BiosNx);
+            BiosNx = bios.Nx;
+            (BiosNxBrush, BiosNxBgBrush) = BadgeForToggle(bios.Nx);
             SecureBoot = bios.SecureBoot;
             (SecureBootBrush, SecureBootBgBrush) = BadgeForToggle(bios.SecureBoot);
 
             BiosIommuOn = bios.Iommu == "On";
             BiosSvmOn = bios.Svm == "On";
-            BiosNxOn = BiosNx == "On";
+            BiosNxOn = bios.Nx == "On";
             OnPropertyChanged(nameof(BiosIommuOn));
             OnPropertyChanged(nameof(BiosSvmOn));
 
@@ -494,7 +493,7 @@ public partial class MainViewModel : ObservableObject
             if (biosSignature != _biosSignature)
             {
                 _biosSignature = biosSignature;
-                AddLog($"BIOS ({bios.Backend}): IOMMU={bios.Iommu}, SVM={bios.Svm}, NX={BiosNx}");
+                AddLog($"BIOS ({bios.Backend}): IOMMU={bios.Iommu}, SVM={bios.Svm}, NX={bios.Nx}");
                 if (!string.IsNullOrWhiteSpace(bios.Notice))
                 {
                     AddLog(bios.Notice, LogLevel.Warning);
