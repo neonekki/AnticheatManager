@@ -653,16 +653,12 @@
                                     <Grid>
                                         <StackPanel Spacing="4">
                                             <TextBlock Text="{x:Bind ViewModel.NxLabel, Mode=OneWay}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                                            <TextBlock Text="Execute disable" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" />
+                                            <TextBlock Text="Read-only, Windows needs it" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" />
                                             <Border HorizontalAlignment="Left" Style="{StaticResource StatusPillBorderStyle}" Background="{x:Bind ViewModel.BiosNxBgBrush, Mode=OneWay}">
                                                 <TextBlock Text="{x:Bind ViewModel.BiosNx, Mode=OneWay}" Style="{StaticResource StatusPillTextStyle}"
                                                            Foreground="{x:Bind ViewModel.BiosNxBrush, Mode=OneWay}" />
                                             </Border>
                                         </StackPanel>
-                                        <ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center" MinWidth="0" OnContent="" OffContent=""
-                                                      IsOn="{x:Bind ViewModel.BiosNxOn, Mode=OneWay}"
-                                                      IsEnabled="{x:Bind ViewModel.CanToggleBios, Mode=OneWay}"
-                                                      Toggled="BiosNxToggle_Toggled" />
                                     </Grid>
                                 </Border>
 

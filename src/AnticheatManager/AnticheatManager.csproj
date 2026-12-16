@@ -20,6 +20,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
+    <Version>1.2.0</Version>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
@@ -37,9 +38,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="..\..\SCEWIN_64.exe" Link="tools\SCEWIN_64.exe" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\amifldrv64.sys" Link="tools\amifldrv64.sys" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\amigendrv64.sys" Link="tools\amigendrv64.sys" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\SCEWIN_64.exe" Condition="Exists('..\..\SCEWIN_64.exe')" Link="tools\SCEWIN_64.exe" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\amifldrv64.sys" Condition="Exists('..\..\amifldrv64.sys')" Link="tools\amifldrv64.sys" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\amigendrv64.sys" Condition="Exists('..\..\amigendrv64.sys')" Link="tools\amigendrv64.sys" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- Strip non-en-us MUI locales, compile-time winmd metadata, and unused SDK extras -->

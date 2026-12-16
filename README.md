@@ -143,6 +143,8 @@ For dynamic NVRAM writes on supported AMI Aptio motherboards, place `SCEWIN_64.e
 - **System-level changes:** This tool modifies **BIOS NVRAM** (when enabled and supported), **DeviceGuard registry keys**, and **kernel service `Start` values**. Run only on machines you own.
 - **Create a backup first:** Always create a Windows Restore Point and note your current BIOS configuration before applying firmware presets.
 - **HVCI & driver blocklist:** Kernel flash drivers (`amifldrv64.sys`) may be blocked by the Windows Vulnerable Driver Blocklist when Memory Integrity (HVCI) is active. Disable *Auto BIOS writes* in the app or use the *Reboot to BIOS* button if your board blocks runtime NVRAM writes.
+- **NX / XD is read-only:** 64-bit Windows does not boot with NX / XD disabled, so the app shows its status and never writes it.
+- **Group Policy:** if a DeviceGuard policy already exists under `HKLM\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard`, the app updates it too, because policy values override the normal toggles.
 - **Power cycle for firmware:** CPU virtualization (`SVM` / `Intel VT-x`) and `IOMMU` changes saved to NVRAM often require a **full power cycle** (shut down, then power on) rather than a warm restart.
 
 ---

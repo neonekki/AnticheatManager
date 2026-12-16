@@ -325,22 +325,12 @@ public sealed partial class MainWindow : Window
         await ViewModel.SetBiosSettingAsync(BiosSetting.Svm, toggle.IsOn);
     }
 
-    private async void BiosNxToggle_Toggled(object sender, RoutedEventArgs e)
-    {
-        if (!_ready || sender is not ToggleSwitch toggle || toggle.IsOn == ViewModel.BiosNxOn)
-        {
-            return;
-        }
-
-        await ViewModel.SetBiosSettingAsync(BiosSetting.Nx, toggle.IsOn);
-    }
-
     private async void BiosAllOn_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new ContentDialog
         {
             Title = "Turn all BIOS security on?",
-            Content = $"Enables {ViewModel.IommuLabel}, {ViewModel.VirtualizationLabel}, and {ViewModel.NxLabel} in BIOS. Requires a full power cycle (shut down, then power on).",
+            Content = $"Enables {ViewModel.IommuLabel} and {ViewModel.VirtualizationLabel} in BIOS ({ViewModel.NxLabel} is never touched). Requires a full power cycle (shut down, then power on).",
             PrimaryButtonText = "All On",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close,
@@ -359,7 +349,7 @@ public sealed partial class MainWindow : Window
         var dialog = new ContentDialog
         {
             Title = "Turn all BIOS security off?",
-            Content = $"Disables {ViewModel.IommuLabel}, {ViewModel.VirtualizationLabel}, and {ViewModel.NxLabel} in BIOS. Requires a full power cycle (shut down, then power on).",
+            Content = $"Disables {ViewModel.IommuLabel} and {ViewModel.VirtualizationLabel} in BIOS ({ViewModel.NxLabel} is never touched). Requires a full power cycle (shut down, then power on).",
             PrimaryButtonText = "All Off",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close,

@@ -8,7 +8,6 @@ public sealed class DynamicScewinBackend : IBiosBackend
     private readonly string _toolDirectory;
     private readonly string _workingDirectory;
     private (bool Success, string Text, Encoding Encoding, bool HasBom, string Detail)? _cachedExport;
-    private DateTime _cachedAtUtc;
 
     public DynamicScewinBackend(string toolDirectory, string workingDirectory)
     {
@@ -91,7 +90,7 @@ public sealed class DynamicScewinBackend : IBiosBackend
         var diffs = new List<string>();
         var changed = false;
 
-        foreach (var (setting, _, patterns) in BiosCatalog.All)
+        foreach (var (setting, _, patterns) in BiosCatalog.Writable)
         {
             var label = BiosCatalog.LabelFor(setting);
             var result = ScewinProfile.Apply(lines, questions, patterns, enable);
@@ -314,8 +313,7 @@ public sealed class DynamicScewinBackend : IBiosBackend
         bool forceRefresh = true)
     {
         if (!forceRefresh
-            && _cachedExport is { Success: true } cached
-            && DateTime.UtcNow - _cachedAtUtc < TimeSpan.FromSeconds(5))
+            && _cachedExport is { Success: true } cached)
         {
             return cached;
         }
@@ -361,7 +359,6 @@ public sealed class DynamicScewinBackend : IBiosBackend
             var hasBom = HasPreamble(exportPath, encoding);
             var ok = (true, text, encoding, hasBom, "ok");
             _cachedExport = ok;
-            _cachedAtUtc = DateTime.UtcNow;
             return ok;
         }
         catch (Exception ex)

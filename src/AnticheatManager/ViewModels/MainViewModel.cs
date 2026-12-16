@@ -292,14 +292,14 @@ public partial class MainViewModel : ObservableObject
 
     public bool IsNormalPresetActive => !VbsOn && !HvciOn && !FaceitOn && !VanguardOn;
 
-    public bool IsFaceitPresetActive => VbsOn && HvciOn && FaceitOn && !VanguardOn;
+    public bool IsFaceitPresetActive => VbsOn && HvciOn && (FaceitOn || !FaceitInstalled) && !VanguardOn;
 
     public bool IsValorantPresetActive
     {
         get
         {
             var expectedSecurity = ValorantSecurityOn;
-            return VbsOn == expectedSecurity && HvciOn == expectedSecurity && !FaceitOn && VanguardOn;
+            return VbsOn == expectedSecurity && HvciOn == expectedSecurity && !FaceitOn && (VanguardOn || !VanguardInstalled);
         }
     }
 
@@ -313,7 +313,7 @@ public partial class MainViewModel : ObservableObject
         await RefreshAsync();
     }
 
-    public async Task RefreshAsync()
+    public async Task RefreshAsync(bool includeBios = true)
     {
         if (IsBusy)
         {
@@ -402,6 +402,11 @@ public partial class MainViewModel : ObservableObject
             }
 
             NotifyPresetStateChanged();
+            // A toggle the user flipped keeps its flipped look unless the bound value is raised again.
+            foreach (var name in new[] { nameof(VbsOn), nameof(HvciOn), nameof(FaceitOn), nameof(VanguardOn) })
+            {
+                OnPropertyChanged(name);
+            }
             StatusLine = ws.PendingReboot ? "Ready · Reboot needed" : "Ready";
         }
         catch (Exception ex)
@@ -414,7 +419,7 @@ public partial class MainViewModel : ObservableObject
             IsBusy = false;
         }
 
-        if (!IsBiosBusy)
+        if (includeBios && !IsBiosBusy)
         {
             await RefreshBiosAsync();
         }
@@ -459,6 +464,8 @@ public partial class MainViewModel : ObservableObject
             BiosIommuOn = bios.Iommu == "On";
             BiosSvmOn = bios.Svm == "On";
             BiosNxOn = bios.Nx == "On";
+            OnPropertyChanged(nameof(BiosIommuOn));
+            OnPropertyChanged(nameof(BiosSvmOn));
 
             var liveSvm = bios.Svm == "On"
                 ? await Task.Run(FirmwareInfo.QueryProcessorVirtualizationFirmwareEnabled)
@@ -531,14 +538,14 @@ public partial class MainViewModel : ObservableObject
 
         if (refresh)
         {
-            await RefreshAsync();
+            await RefreshAsync(includeBios: false);
         }
         StatusLine = failures == 0
             ? "Security applied — reboot required"
             : "Security applied with errors — see log";
     }
 
-    private async Task<int> SetSecurityCoreAsync(bool enable, bool runBiosAsync = true)
+    private async Task<int> SetSecurityCoreAsync(bool enable)
     {
         StatusLine = enable ? "Turning security on…" : "Turning security off…";
         AddLog($"Security → {(enable ? "On" : "Off")}");
@@ -566,58 +573,7 @@ public partial class MainViewModel : ObservableObject
             AddLog($"Security change failed: {ex.Message}", LogLevel.Error);
         }
 
-        if (runBiosAsync)
-        {
-            if (AttemptBiosWrites)
-            {
-                _ = ApplyBiosSecurityInBackgroundAsync(enable);
-            }
-            else
-            {
-                AddLog("Auto BIOS writes is off — firmware left unchanged.", LogLevel.Info);
-            }
-        }
-
         return failures;
-    }
-
-    private async Task ApplyBiosSecurityInBackgroundAsync(bool enable)
-    {
-        if (IsBiosBusy)
-        {
-            AddLog("BIOS write already in progress — skipped.", LogLevel.Warning);
-            return;
-        }
-
-        IsBiosBusy = true;
-        try
-        {
-            _bios ??= await BiosBackendResolver.ResolveAsync(_toolDirectory, _workingDirectory);
-            if (_bios.IsReadOnly)
-            {
-                return;
-            }
-
-            var result = await _bios.SetSecurityAsync(enable);
-            if (result.Success)
-            {
-                AddLog($"BIOS: {result.Message}", LogLevel.Success);
-            }
-            else
-            {
-                AddLog($"BIOS: {result.Message}", result.Unsupported ? LogLevel.Warning : LogLevel.Error);
-            }
-        }
-        catch (Exception ex)
-        {
-            AddLog($"BIOS update failed: {ex.Message}", LogLevel.Error);
-        }
-        finally
-        {
-            IsBiosBusy = false;
-        }
-
-        await RefreshBiosAsync();
     }
 
     public async Task SetAnticheatAsync(AnticheatTarget target, bool enable, bool refresh = true)
@@ -642,7 +598,7 @@ public partial class MainViewModel : ObservableObject
 
         if (refresh)
         {
-            await RefreshAsync();
+            await RefreshAsync(includeBios: false);
         }
         StatusLine = failures == 0
             ? $"{name} updated — reboot required"
@@ -719,13 +675,19 @@ public partial class MainViewModel : ObservableObject
             {
                 failures += await SetAnticheatCoreAsync(AnticheatTarget.Vanguard, definition.Vanguard == ChangeAction.On);
             }
+
+            // Awaited inside the busy window so the preset only reports "applied" after the firmware write.
+            if (definition.Security != ChangeAction.Keep && AttemptBiosWrites)
+            {
+                await SetAllBiosAsync(definition.Security == ChangeAction.On, logReadOnly: false);
+            }
         }
         finally
         {
             IsBusy = false;
         }
 
-        await RefreshAsync();
+        await RefreshAsync(includeBios: false);
         StatusLine = failures == 0
             ? $"Preset {definition.Name} applied — reboot required"
             : $"Preset {definition.Name} applied with errors — see log";
@@ -735,6 +697,12 @@ public partial class MainViewModel : ObservableObject
     {
         if (IsBiosBusy)
         {
+            return;
+        }
+
+        if (setting == BiosSetting.Nx)
+        {
+            AddLog("NX / XD is never changed: 64-bit Windows will not boot without it.", LogLevel.Warning);
             return;
         }
 
@@ -780,9 +748,9 @@ public partial class MainViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Turns every BIOS/firmware toggle (IOMMU, SVM/VT-x, NX/XD) on or off in a single pass.
+    /// Turns IOMMU and SVM/VT-x on or off in a single pass. NX/XD is left alone.
     /// </summary>
-    public async Task SetAllBiosAsync(bool enable)
+    public async Task SetAllBiosAsync(bool enable, bool logReadOnly = true)
     {
         if (IsBiosBusy)
         {
@@ -801,8 +769,11 @@ public partial class MainViewModel : ObservableObject
 
             if (_bios.IsReadOnly)
             {
-                AddLog("BIOS is read-only; use Reboot to BIOS to change settings manually.", LogLevel.Warning);
-                StatusLine = "BIOS is read-only";
+                if (logReadOnly)
+                {
+                    AddLog("BIOS is read-only; use Reboot to BIOS to change settings manually.", LogLevel.Warning);
+                    StatusLine = "BIOS is read-only";
+                }
             }
             else
             {
@@ -857,7 +828,7 @@ public partial class MainViewModel : ObservableObject
             IsBusy = false;
         }
 
-        await RefreshAsync();
+        await RefreshAsync(includeBios: false);
     }
 
     public async Task SetHvciAsync(bool enable)
@@ -887,7 +858,7 @@ public partial class MainViewModel : ObservableObject
             IsBusy = false;
         }
 
-        await RefreshAsync();
+        await RefreshAsync(includeBios: false);
     }
 
     public async Task RebootAsync(bool toFirmware)

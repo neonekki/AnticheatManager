@@ -12,6 +12,8 @@ public sealed class WindowsSecurityService
 {
     private const string DeviceGuardKey = @"SYSTEM\CurrentControlSet\Control\DeviceGuard";
     private const string HvciKey = @"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity";
+    // Group Policy values here override the Control keys, so an existing policy is kept in step.
+    private const string PolicyKey = @"SOFTWARE\Policies\Microsoft\Windows\DeviceGuard";
     private const string DeviceGuardClass = "Win32_DeviceGuard";
     private const string DeviceGuardNamespace = @"root\Microsoft\Windows\DeviceGuard";
 
@@ -27,9 +29,11 @@ public sealed class WindowsSecurityService
         var hvciRegistryOn = hvciReg.HasValue && hvciReg.Value != 0;
         var liveVbsOn = vbs == 2;
 
-        var pending = (vbs == 1)
-            || (vbsRegistryOn != liveVbsOn)
-            || (hvciRegistryOn != hvci);
+        // HVCI on forces VBS on, so VBS is wanted when either key asks for it.
+        // Missing keys or an unreadable live state mean "no change requested", never "reboot needed".
+        var pending = vbs is not null
+            && ((vbsReg.HasValue || hvciReg.HasValue) && (vbsRegistryOn || hvciRegistryOn) != liveVbsOn
+                || hvciReg.HasValue && hvciRegistryOn != hvci);
 
         return new WindowsSecurityStatus
         {
@@ -51,13 +55,27 @@ public sealed class WindowsSecurityService
 
     public Task<StepResult> SetHvciAsync(bool enable) => Task.FromResult(SetHvci(enable));
 
-    private static StepResult SetVbs(bool enable) => WriteDword(
-        DeviceGuardKey, "EnableVirtualizationBasedSecurity", enable ? 1 : 0,
-        "DeviceGuard.EnableVirtualizationBasedSecurity");
+    private static StepResult SetVbs(bool enable)
+    {
+        MirrorPolicy("EnableVirtualizationBasedSecurity", enable ? 1 : 0);
+        return WriteDword(DeviceGuardKey, "EnableVirtualizationBasedSecurity", enable ? 1 : 0,
+            "DeviceGuard.EnableVirtualizationBasedSecurity");
+    }
 
-    private static StepResult SetHvci(bool enable) => WriteDword(
-        HvciKey, "Enabled", enable ? 1 : 0,
-        "HypervisorEnforcedCodeIntegrity.Enabled");
+    private static StepResult SetHvci(bool enable)
+    {
+        // Policy value 2 = on without UEFI lock, so the app can turn it off again later.
+        MirrorPolicy("HypervisorEnforcedCodeIntegrity", enable ? 2 : 0);
+        return WriteDword(HvciKey, "Enabled", enable ? 1 : 0, "HypervisorEnforcedCodeIntegrity.Enabled");
+    }
+
+    private static void MirrorPolicy(string name, int value)
+    {
+        if (ReadDword(PolicyKey, name).HasValue)
+        {
+            WriteDword(PolicyKey, name, value, "Policy." + name);
+        }
+    }
 
     private static (int? Vbs, bool Hvci) QueryLiveDeviceGuard()
     {

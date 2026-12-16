@@ -58,6 +58,10 @@ public static class BiosCatalog
         (BiosSetting.Nx, "NX / XD", NxPatterns)
     };
 
+    // NX/XD is read-only: 64-bit Windows refuses to boot when it is disabled in firmware.
+    public static readonly (BiosSetting Setting, string Label, string[] Patterns)[] Writable =
+        All.Where(item => item.Setting != BiosSetting.Nx).ToArray();
+
     public static (string Label, string[] Patterns) Get(BiosSetting setting) =>
         (LabelFor(setting), All.First(item => item.Setting == setting).Patterns);
 
