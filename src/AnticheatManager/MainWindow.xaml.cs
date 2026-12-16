@@ -36,8 +36,6 @@ public sealed partial class MainWindow : Window
     private readonly SolidColorBrush _faceitGlowBorder = new(Color.FromArgb(210, 255, 85, 0));
     private readonly SolidColorBrush _valorantGlowBorder = new(Color.FromArgb(210, 255, 70, 85));
 
-    private readonly SolidColorBrush _cardDefaultBg = new(Color.FromArgb(204, 11, 11, 15));
-    private readonly SolidColorBrush _cardHoverBg = new(Color.FromArgb(230, 16, 16, 22));
 
     public MainViewModel ViewModel { get; }
 
@@ -122,9 +120,7 @@ public sealed partial class MainWindow : Window
 
     private void InteractiveCard_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateCenterPoint(sender as UIElement);
 
-    private void TelemetryCard_Loaded(object sender, RoutedEventArgs e) => UpdateCenterPoint(sender as UIElement);
 
-    private void TelemetryCard_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateCenterPoint(sender as UIElement);
 
     private static void UpdateCenterPoint(UIElement? element)
     {
@@ -207,28 +203,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void TelemetryCard_PointerEntered(object sender, PointerRoutedEventArgs e)
-    {
-        if (sender is not Border border)
-        {
-            return;
-        }
 
-        UpdateCenterPoint(border);
-        border.Scale = new Vector3(1.007f, 1.007f, 1f);
-        border.Background = _cardHoverBg;
-    }
-
-    private void TelemetryCard_PointerExited(object sender, PointerRoutedEventArgs e)
-    {
-        if (sender is not Border border)
-        {
-            return;
-        }
-
-        border.Scale = Vector3.One;
-        border.Background = _cardDefaultBg;
-    }
 
     private void OnLogChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
@@ -393,18 +368,26 @@ public sealed partial class MainWindow : Window
         var definition = ViewModel.GetDefinition(preset);
         var dialog = new ContentDialog
         {
-            Title = $"Apply {definition.Name}?",
-            Content = $"{definition.Summary}.\n\nWindows and anticheat settings apply immediately. A reboot is required for changes to take effect.",
-            PrimaryButtonText = "Apply",
+            Title = $"Switch to {definition.Name}?",
+            Content = $"{char.ToUpper(definition.Summary[0])}{definition.Summary[1..]}.\n\nThe changes take effect after a restart.",
+            PrimaryButtonText = "Apply and restart",
+            SecondaryButtonText = "Apply",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
             RequestedTheme = ElementTheme.Dark,
             XamlRoot = Content.XamlRoot
         };
 
-        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        var choice = await dialog.ShowAsync();
+        if (choice == ContentDialogResult.None)
         {
-            await ViewModel.ApplyPresetAsync(preset);
+            return;
+        }
+
+        var ok = await ViewModel.ApplyPresetAsync(preset);
+        if (choice == ContentDialogResult.Primary && ok)
+        {
+            await ViewModel.RebootAsync(toFirmware: false);
         }
     }
 

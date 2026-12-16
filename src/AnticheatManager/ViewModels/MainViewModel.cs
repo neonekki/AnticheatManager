@@ -456,14 +456,15 @@ public partial class MainViewModel : ObservableObject
             (BiosIommuBrush, BiosIommuBgBrush) = BadgeForToggle(bios.Iommu);
             BiosSvm = bios.Svm;
             (BiosSvmBrush, BiosSvmBgBrush) = BadgeForToggle(bios.Svm);
-            BiosNx = bios.Nx;
-            (BiosNxBrush, BiosNxBgBrush) = BadgeForToggle(bios.Nx);
+            // Windows reports DEP directly; SCEWIN often matches an unrelated "NX" question.
+            BiosNx = await Task.Run(FirmwareInfo.QueryDataExecutionPrevention) ?? bios.Nx;
+            (BiosNxBrush, BiosNxBgBrush) = BadgeForToggle(BiosNx);
             SecureBoot = bios.SecureBoot;
             (SecureBootBrush, SecureBootBgBrush) = BadgeForToggle(bios.SecureBoot);
 
             BiosIommuOn = bios.Iommu == "On";
             BiosSvmOn = bios.Svm == "On";
-            BiosNxOn = bios.Nx == "On";
+            BiosNxOn = BiosNx == "On";
             OnPropertyChanged(nameof(BiosIommuOn));
             OnPropertyChanged(nameof(BiosSvmOn));
 
@@ -493,7 +494,7 @@ public partial class MainViewModel : ObservableObject
             if (biosSignature != _biosSignature)
             {
                 _biosSignature = biosSignature;
-                AddLog($"BIOS ({bios.Backend}): IOMMU={bios.Iommu}, SVM={bios.Svm}, NX={bios.Nx}");
+                AddLog($"BIOS ({bios.Backend}): IOMMU={bios.Iommu}, SVM={bios.Svm}, NX={BiosNx}");
                 if (!string.IsNullOrWhiteSpace(bios.Notice))
                 {
                     AddLog(bios.Notice, LogLevel.Warning);
@@ -647,11 +648,12 @@ public partial class MainViewModel : ObservableObject
             ValorantSecurityOn ? ChangeAction.On : ChangeAction.Off, ChangeAction.Off, ChangeAction.On)
     };
 
-    public async Task ApplyPresetAsync(Preset preset)
+    /// <returns>True when every step succeeded, so the caller may restart.</returns>
+    public async Task<bool> ApplyPresetAsync(Preset preset)
     {
         if (IsBusy)
         {
-            return;
+            return false;
         }
 
         IsBusy = true;
@@ -691,6 +693,7 @@ public partial class MainViewModel : ObservableObject
         StatusLine = failures == 0
             ? $"Preset {definition.Name} applied — reboot required"
             : $"Preset {definition.Name} applied with errors — see log";
+        return failures == 0;
     }
 
     public async Task SetBiosSettingAsync(BiosSetting setting, bool enable)
@@ -1016,10 +1019,10 @@ public partial class MainViewModel : ObservableObject
     private void UpdateBiosCapabilitySummary(bool readOnly, string backendName)
     {
         BiosCapabilitySummary = !AttemptBiosWrites
-            ? "Paused — Auto BIOS writes is off. Only Windows settings will change."
+            ? "Off. Profiles change Windows and anticheats only."
             : readOnly
-                ? "Read-only — your board doesn't allow live BIOS writes. Use Reboot to BIOS to change settings."
-                : $"Active via {backendName}.";
+                ? "Your board blocks BIOS writes from Windows. Use Reboot to BIOS to change them by hand."
+                : $"IOMMU and CPU virtualization follow the profile, written with {backendName}.";
     }
 
     private static string ResolveToolDirectory()
