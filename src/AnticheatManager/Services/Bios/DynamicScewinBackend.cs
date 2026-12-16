@@ -90,7 +90,7 @@ public sealed class DynamicScewinBackend : IBiosBackend
         var diffs = new List<string>();
         var changed = false;
 
-        foreach (var (setting, _, patterns) in BiosCatalog.Writable)
+        foreach (var (setting, _, patterns) in BiosCatalog.All)
         {
             var label = BiosCatalog.LabelFor(setting);
             var result = ScewinProfile.Apply(lines, questions, patterns, enable);

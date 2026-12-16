@@ -8,11 +8,6 @@ namespace AnticheatManager.Services;
 public sealed class AnticheatServiceManager
 {
     private const string ServicesRoot = @"SYSTEM\CurrentControlSet\Services";
-    private static readonly Dictionary<string, int> DefaultStarts = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["vgc"] = 3, // Manual
-        ["vgk"] = 0  // Boot
-    };
 
     private readonly string _dataDirectory;
 
@@ -22,7 +17,9 @@ public sealed class AnticheatServiceManager
         Directory.CreateDirectory(_dataDirectory);
     }
 
-    public static string DisplayName(AnticheatTarget target) => target == AnticheatTarget.Faceit ? "FACEIT AC" : "Vanguard";
+    public static string DisplayName(AnticheatTarget target) => target.Name;
+
+    public string BackupPath(AnticheatTarget target) => Path.Combine(_dataDirectory, $"backup_{target.Id}.json");
 
     public IReadOnlyList<string> GetTargetServices(AnticheatTarget target)
     {
@@ -34,25 +31,10 @@ public sealed class AnticheatServiceManager
                 return Array.Empty<string>();
             }
 
-            if (target == AnticheatTarget.Faceit)
-            {
-                return services.GetSubKeyNames()
-                    .Where(name => name.Contains("faceit", StringComparison.OrdinalIgnoreCase))
-                    .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
-                    .ToList();
-            }
-
-            var found = new List<string>();
-            foreach (var name in new[] { "vgc", "vgk" })
-            {
-                using var probe = services.OpenSubKey(name);
-                if (probe is not null)
-                {
-                    found.Add(name);
-                }
-            }
-
-            return found;
+            return services.GetSubKeyNames()
+                .Where(name => target.Prefixes.Any(prefix => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
         }
         catch
         {
@@ -110,8 +92,7 @@ public sealed class AnticheatServiceManager
             return new[] { StepResult.Ok($"{DisplayName(target)}: not installed, nothing to do") };
         }
 
-        var label = target == AnticheatTarget.Faceit ? "faceit" : "vanguard";
-        var backupPath = Path.Combine(_dataDirectory, $"backup_{label}.json");
+        var backupPath = BackupPath(target);
         var steps = new List<StepResult>();
 
         if (!enable)
@@ -157,7 +138,7 @@ public sealed class AnticheatServiceManager
 
         foreach (var name in names)
         {
-            var value = DefaultStarts.TryGetValue(name, out var fallback) ? fallback : 2;
+            var value = target.StartFor(name);
             var entry = backup.FirstOrDefault(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase));
             if (entry is not null && entry.Start != 4)
             {

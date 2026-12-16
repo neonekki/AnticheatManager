@@ -65,7 +65,7 @@ public sealed class OemWmiBackend : IBiosBackend
                 var anyOk = false;
                 var anyChanged = false;
 
-                foreach (var (setting, _, patterns) in BiosCatalog.Writable)
+                foreach (var (setting, _, patterns) in BiosCatalog.All)
                 {
                     var (ok, changed) = ApplySetting(settings, BiosCatalog.LabelFor(setting), patterns, enable, messages);
                     anyOk |= ok;

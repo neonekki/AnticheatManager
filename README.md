@@ -138,12 +138,22 @@ For dynamic NVRAM writes on supported AMI Aptio motherboards, place `SCEWIN_64.e
 
 ---
 
+## 🧩 Other Anticheats
+
+Besides FACEIT and Vanguard, the app finds and can switch off these if installed: Easy Anti-Cheat, BattlEye, EA Javelin, ESEA, PunkBuster, nProtect GameGuard, XIGNCODE3, HoYoverse anticheat, Tencent ACE, EQU8 and NetEase Anti-Cheat. Profiles never touch them.
+
+Turning one off saves each service's original startup type to `C:\ProgramData\AnticheatManager\backup_<name>.json`. To get them back:
+
+- Click **Restore all** in the Anticheats card, or flip the switch back on, then reboot.
+- Without the app: run `sc config <service> start= demand` in an admin terminal (`EasyAntiCheat_EOS`, `BEService` and so on).
+- Reinstalling or repairing the game also reinstalls its anticheat.
+
 ## ⚠️ Safety & Limitations
 
 - **System-level changes:** This tool modifies **BIOS NVRAM** (when enabled and supported), **DeviceGuard registry keys**, and **kernel service `Start` values**. Run only on machines you own.
 - **Create a backup first:** Always create a Windows Restore Point and note your current BIOS configuration before applying firmware presets.
 - **HVCI & driver blocklist:** Kernel flash drivers (`amifldrv64.sys`) may be blocked by the Windows Vulnerable Driver Blocklist when Memory Integrity (HVCI) is active. Disable *Auto BIOS writes* in the app or use the *Reboot to BIOS* button if your board blocks runtime NVRAM writes.
-- **NX / XD:** only its own toggle changes it, after a warning. Profiles and All On / All Off never touch it, because 64-bit Windows may not boot with it off.
+- **NX / XD:** BIOS toggles change only the BIOS. On many Intel boards, 64-bit Windows will not boot with XD off until it is turned back on in BIOS setup.
 - **Group Policy:** if a DeviceGuard policy already exists under `HKLM\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard`, the app updates it too, because policy values override the normal toggles.
 - **Power cycle for firmware:** CPU virtualization (`SVM` / `Intel VT-x`) and `IOMMU` changes saved to NVRAM often require a **full power cycle** (shut down, then power on) rather than a warm restart.
 

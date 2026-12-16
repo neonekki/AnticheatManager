@@ -2,7 +2,8 @@
     x:Class="AnticheatManager.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:models="using:AnticheatManager.Models">
+    xmlns:models="using:AnticheatManager.Models"
+    xmlns:vm="using:AnticheatManager.ViewModels">
 
     <Grid x:Name="RootGrid" RequestedTheme="Dark" Background="#000000" Loaded="RootGrid_Loaded">
         <Grid.Resources>
@@ -405,10 +406,19 @@
                         <!-- Anticheats Card -->
                         <Border Grid.Column="0" Style="{StaticResource CardStyle}">
                             <StackPanel Spacing="10">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon Glyph="&#xE7FC;" FontSize="14" Foreground="{StaticResource TextPrimaryBrush}" />
-                                    <TextBlock Text="Anticheats" Style="{StaticResource CardHeadingStyle}" />
-                                </StackPanel>
+                                <Grid>
+                                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <FontIcon Glyph="&#xE7FC;" FontSize="14" Foreground="{StaticResource TextPrimaryBrush}" />
+                                        <TextBlock Text="Anticheats" Style="{StaticResource CardHeadingStyle}" />
+                                    </StackPanel>
+                                    <Button Click="RestoreAnticheats_Click" HorizontalAlignment="Right"
+                                            IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
+                                            Visibility="{x:Bind ViewModel.CanRestoreAnticheats, Mode=OneWay}"
+                                            Style="{StaticResource SubtleButtonStyle}" Padding="9,4"
+                                            ToolTipService.ToolTip="Turn every disabled anticheat back on with its original startup type">
+                                        <TextBlock Text="Restore all" FontSize="11" FontWeight="SemiBold" Foreground="#34D399" />
+                                    </Button>
+                                </Grid>
 
                                 <Border Style="{StaticResource SubCardStyle}">
                                     <Grid ColumnSpacing="12">
@@ -459,6 +469,37 @@
                                                       Toggled="VanguardToggle_Toggled" VerticalAlignment="Center" />
                                     </Grid>
                                 </Border>
+
+                                <TextBlock Text="OTHER ANTICHEATS · NOT CHANGED BY PROFILES" Style="{StaticResource SectionTitleStyle}"
+                                           Margin="0,4,0,0" Visibility="{x:Bind ViewModel.HasOtherAnticheats, Mode=OneWay}" />
+                                <ItemsControl ItemsSource="{x:Bind ViewModel.OtherAnticheats}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:AnticheatItem">
+                                            <Border Style="{StaticResource SubCardStyle}" Margin="0,0,0,10">
+                                                <Grid ColumnSpacing="12">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel Spacing="4">
+                                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                                            <TextBlock Text="{x:Bind Name}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                                                            <Border Style="{StaticResource StatusPillBorderStyle}" Background="{x:Bind BgBrush, Mode=OneWay}">
+                                                                <TextBlock Text="{x:Bind Status, Mode=OneWay}" Style="{StaticResource StatusPillTextStyle}"
+                                                                           Foreground="{x:Bind Brush, Mode=OneWay}" />
+                                                            </Border>
+                                                        </StackPanel>
+                                                        <TextBlock Text="{x:Bind Detail, Mode=OneWay}" FontSize="11"
+                                                                   Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                    <ToggleSwitch Grid.Column="1" MinWidth="0" OnContent="" OffContent=""
+                                                                  IsOn="{x:Bind IsOn, Mode=OneWay}"
+                                                                  Toggled="OtherAnticheat_Toggled" VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                             </StackPanel>
                         </Border>
 
@@ -559,12 +600,12 @@
                                 <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
                                     <Button Click="BiosAllOn_Click" IsEnabled="{x:Bind ViewModel.CanToggleBios, Mode=OneWay}"
                                             Style="{StaticResource SubtleButtonStyle}" Padding="9,4"
-                                            ToolTipService.ToolTip="Turn IOMMU and SVM/VT-x on in BIOS">
+                                            ToolTipService.ToolTip="Turn IOMMU, SVM/VT-x and NX/XD on in BIOS">
                                         <TextBlock Text="All On" FontSize="11" FontWeight="SemiBold" Foreground="#34D399" />
                                     </Button>
                                     <Button Click="BiosAllOff_Click" IsEnabled="{x:Bind ViewModel.CanToggleBios, Mode=OneWay}"
                                             Style="{StaticResource SubtleButtonStyle}" Padding="9,4"
-                                            ToolTipService.ToolTip="Turn IOMMU and SVM/VT-x off in BIOS">
+                                            ToolTipService.ToolTip="Turn IOMMU, SVM/VT-x and NX/XD off in BIOS">
                                         <TextBlock Text="All Off" FontSize="11" FontWeight="SemiBold" Foreground="#FB7185" />
                                     </Button>
                                 </StackPanel>

@@ -23,10 +23,53 @@ public sealed record WindowsSecurityStatus
     };
 }
 
-public enum AnticheatTarget
+/// <summary>
+/// An anticheat found by its service names under HKLM\SYSTEM\CurrentControlSet\Services.
+/// Prefixes match case-insensitively. DefaultStart is used on restore when no backup exists.
+/// </summary>
+public sealed class AnticheatTarget
 {
-    Faceit,
-    Vanguard
+    private AnticheatTarget(string id, string name, string[] prefixes, int defaultStart = 3,
+        IReadOnlyDictionary<string, int>? starts = null)
+    {
+        Id = id;
+        Name = name;
+        Prefixes = prefixes;
+        DefaultStart = defaultStart;
+        Starts = starts ?? new Dictionary<string, int>();
+    }
+
+    public string Id { get; }
+    public string Name { get; }
+    public string[] Prefixes { get; }
+    public int DefaultStart { get; }
+    public IReadOnlyDictionary<string, int> Starts { get; }
+
+    public int StartFor(string service) =>
+        Starts.TryGetValue(service.ToLowerInvariant(), out var start) ? start : DefaultStart;
+
+    public static readonly AnticheatTarget Faceit = new("faceit", "FACEIT AC", new[] { "FACEIT" }, defaultStart: 2);
+
+    public static readonly AnticheatTarget Vanguard = new("vanguard", "Riot Vanguard", new[] { "vgc", "vgk" },
+        starts: new Dictionary<string, int> { ["vgc"] = 3, ["vgk"] = 0 });
+
+    // Extra anticheats: game-launched (manual start) unless noted. Not touched by profiles.
+    public static readonly AnticheatTarget[] Others =
+    {
+        new("eac", "Easy Anti-Cheat", new[] { "EasyAntiCheat" }),
+        new("battleye", "BattlEye", new[] { "BEService", "BEDaisy" }),
+        new("eaac", "EA Javelin", new[] { "EAAntiCheat" }),
+        new("esea", "ESEA", new[] { "ESEADriver" }),
+        new("punkbuster", "PunkBuster", new[] { "PnkBstrA", "PnkBstrB" }, defaultStart: 2),
+        new("gameguard", "nProtect GameGuard", new[] { "npggsvc" }),
+        new("xigncode", "XIGNCODE3", new[] { "xhunter1" }),
+        new("mhyprot", "HoYoverse anticheat", new[] { "mhyprot", "HoYoKProtect" }),
+        new("ace", "Tencent ACE", new[] { "ACE-BASE", "ACE-GAME", "AntiCheatExpert" }),
+        new("equ8", "EQU8", new[] { "EQU8_HELPER" }),
+        new("neac", "NetEase Anti-Cheat", new[] { "NeacSafe" })
+    };
+
+    public static IEnumerable<AnticheatTarget> All => new[] { Faceit, Vanguard }.Concat(Others);
 }
 
 public sealed record AnticheatStatus

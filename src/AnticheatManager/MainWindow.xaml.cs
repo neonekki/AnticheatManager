@@ -305,7 +305,7 @@ public sealed partial class MainWindow : Window
         var dialog = new ContentDialog
         {
             Title = "Turn all BIOS security on?",
-            Content = $"Enables {ViewModel.IommuLabel} and {ViewModel.VirtualizationLabel} in BIOS ({ViewModel.NxLabel} is never touched). Requires a full power cycle (shut down, then power on).",
+            Content = $"Enables {ViewModel.IommuLabel}, {ViewModel.VirtualizationLabel} and {ViewModel.NxLabel} in BIOS. Requires a full power cycle (shut down, then power on).",
             PrimaryButtonText = "All On",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close,
@@ -324,7 +324,7 @@ public sealed partial class MainWindow : Window
         var dialog = new ContentDialog
         {
             Title = "Turn all BIOS security off?",
-            Content = $"Disables {ViewModel.IommuLabel} and {ViewModel.VirtualizationLabel} in BIOS ({ViewModel.NxLabel} is never touched). Requires a full power cycle (shut down, then power on).",
+            Content = $"Disables {ViewModel.IommuLabel}, {ViewModel.VirtualizationLabel} and {ViewModel.NxLabel} in BIOS. Requires a full power cycle (shut down, then power on).",
             PrimaryButtonText = "All Off",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close,
@@ -343,26 +343,6 @@ public sealed partial class MainWindow : Window
         if (!_ready || sender is not ToggleSwitch toggle || toggle.IsOn == ViewModel.BiosNxOn)
         {
             return;
-        }
-
-        if (!toggle.IsOn)
-        {
-            var dialog = new ContentDialog
-            {
-                Title = $"Turn {ViewModel.NxLabel} off in BIOS?",
-                Content = "64-bit Windows needs NX / XD. On many boards, mostly Intel, Windows will not boot with it off until you turn it back on in BIOS setup.",
-                PrimaryButtonText = "Turn off",
-                CloseButtonText = "Cancel",
-                DefaultButton = ContentDialogButton.Close,
-                RequestedTheme = ElementTheme.Dark,
-                XamlRoot = Content.XamlRoot
-            };
-
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary)
-            {
-                toggle.IsOn = true;
-                return;
-            }
         }
 
         await ViewModel.SetBiosSettingAsync(BiosSetting.Nx, toggle.IsOn);
@@ -387,6 +367,19 @@ public sealed partial class MainWindow : Window
 
         await ViewModel.SetAnticheatAsync(AnticheatTarget.Vanguard, toggle.IsOn);
     }
+
+    private async void OtherAnticheat_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (!_ready || sender is not ToggleSwitch { DataContext: AnticheatItem item } toggle || toggle.IsOn == item.IsOn)
+        {
+            return;
+        }
+
+        await ViewModel.SetAnticheatAsync(item.Target, toggle.IsOn);
+        toggle.IsOn = item.IsOn; // snap back if the change did not stick
+    }
+
+    private async void RestoreAnticheats_Click(object sender, RoutedEventArgs e) => await ViewModel.RestoreAllAnticheatsAsync();
 
     private async void Preset_Click(object sender, RoutedEventArgs e)
     {

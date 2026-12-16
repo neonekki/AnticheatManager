@@ -102,6 +102,14 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<LogEntry> Log { get; } = new();
     public ObservableCollection<LogEntry> FilteredLog { get; } = new();
     public ObservableCollection<string> ManualActionItems { get; } = new();
+    public ObservableCollection<AnticheatItem> OtherAnticheats { get; } = new();
+
+    [ObservableProperty]
+    public partial bool HasOtherAnticheats { get; set; }
+
+    /// <summary>True when any installed anticheat is disabled, so "Restore all" has work to do.</summary>
+    [ObservableProperty]
+    public partial bool CanRestoreAnticheats { get; set; }
 
     [ObservableProperty]
     public partial string StatusLine { get; set; }
@@ -372,6 +380,19 @@ public partial class MainViewModel : ObservableObject
             VanguardOn = vanguard.Enabled;
             (VanguardBrush, VanguardBgBrush) = BadgeForAnticheat(vanguard);
 
+            var others = new List<(AnticheatTarget Target, AnticheatStatus Status)>();
+            foreach (var target in AnticheatTarget.Others)
+            {
+                var status = await _anticheat.GetStatusAsync(target);
+                if (status.Installed)
+                {
+                    others.Add((target, status));
+                }
+            }
+
+            SyncOtherAnticheats(others);
+            CanRestoreAnticheats = faceit.Disabled || vanguard.Disabled || others.Any(item => item.Status.Disabled);
+
             SecurityOn = ws.VbsLiveStatus == 2 && ws.HvciRunning;
             VbsOn = ws.VbsRegistryEnabled ?? (ws.VbsLiveStatus == 2);
             HvciOn = ws.HvciRegistryEnabled ?? ws.HvciRunning;
@@ -638,6 +659,67 @@ public partial class MainViewModel : ObservableObject
         return failures;
     }
 
+    /// <summary>Re-enables every installed anticheat that is disabled, using the saved Start values.</summary>
+    public async Task RestoreAllAnticheatsAsync()
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        var restored = 0;
+        var failures = 0;
+        AddLog("Restoring all disabled anticheats");
+
+        try
+        {
+            foreach (var target in AnticheatTarget.All)
+            {
+                var status = await _anticheat.GetStatusAsync(target);
+                if (status.Installed && status.Disabled)
+                {
+                    failures += await SetAnticheatCoreAsync(target, true);
+                    restored++;
+                }
+            }
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        await RefreshAsync(includeBios: false);
+        StatusLine = failures == 0
+            ? $"Restored {restored} anticheat(s) — reboot required"
+            : "Restore finished with errors — see log";
+    }
+
+    private void SyncOtherAnticheats(List<(AnticheatTarget Target, AnticheatStatus Status)> found)
+    {
+        // Rebuild only when the set changes, so existing switches are not recreated on every refresh.
+        if (!OtherAnticheats.Select(item => item.Target).SequenceEqual(found.Select(item => item.Target)))
+        {
+            OtherAnticheats.Clear();
+            foreach (var (target, _) in found)
+            {
+                OtherAnticheats.Add(new AnticheatItem(target));
+            }
+        }
+
+        for (var i = 0; i < found.Count; i++)
+        {
+            var (_, status) = found[i];
+            var item = OtherAnticheats[i];
+            item.Status = status.Disabled ? "OFF" : "ON";
+            item.Detail = $"{(status.Disabled ? "Disabled" : status.Running ? "Running" : "Enabled")} · {status.Detail}";
+            item.IsOn = status.Enabled;
+            (item.Brush, item.BgBrush) = BadgeForAnticheat(status);
+        }
+
+        HasOtherAnticheats = OtherAnticheats.Count > 0;
+    }
+
     public PresetDefinition GetDefinition(Preset preset) => preset switch
     {
         Preset.Normal => new PresetDefinition(Preset.Normal, "Normal",
@@ -745,7 +827,7 @@ public partial class MainViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Turns IOMMU and SVM/VT-x on or off in a single pass. NX/XD is left alone.
+    /// Turns IOMMU, SVM/VT-x and NX/XD on or off in BIOS in a single pass. Windows settings are not touched.
     /// </summary>
     public async Task SetAllBiosAsync(bool enable, bool logReadOnly = true)
     {
