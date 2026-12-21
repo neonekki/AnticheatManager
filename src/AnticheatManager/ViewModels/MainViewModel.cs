@@ -1189,7 +1189,7 @@ public partial class MainViewModel : ObservableObject
             ? "Off. Profiles change Windows and anticheats only."
             : readOnly
                 ? "Your board blocks BIOS writes from Windows. Use Reboot to BIOS to change them by hand."
-                : $"IOMMU and CPU virtualization follow the profile. NX is only turned on. Written with {backendName}.";
+                : $"IOMMU, CPU virtualization and NX follow the profile, written with {backendName}.";
     }
 
     private static string ResolveToolDirectory()

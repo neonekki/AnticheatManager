@@ -41,7 +41,7 @@ Grab the latest self-contained Windows x64 build from the [**Releases page**](ht
 
 Switch your entire machine between daily max-FPS gaming and strict competitive anticheat configurations in a single click — with a clear confirmation summary before anything is touched.
 
-| Profile | Target Use | VBS + HVCI | BIOS (IOMMU, SVM) | FACEIT AC | Riot Vanguard | Other anticheats |
+| Profile | Target Use | VBS + HVCI | BIOS (IOMMU, SVM, NX) | FACEIT AC | Riot Vanguard | Other anticheats |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
 | **Normal** | Daily use & maximum FPS | `OFF` | `OFF` | `OFF` | `OFF` | unchanged |
 | **FACEIT** | Competitive CS2 | `ON` | `ON` | `ON` | `OFF` | unchanged |
@@ -52,7 +52,6 @@ Switch your entire machine between daily max-FPS gaming and strict competitive a
 | **Secure daily** | Browsing and work | `ON` | `ON` | `OFF` | `OFF` | unchanged |
 | **Offline** | Single player and mods | `OFF` | `OFF` | `OFF` | `OFF` | `OFF` |
 
-- **NX / XD:** profiles with BIOS `ON` turn it on. No profile turns it off.
 - **Battlefield / CoD** warns when Secure Boot is off. Battlefield 6 requires it. The app never changes Secure Boot.
 - **Offline** stops online games that use the disabled anticheats from starting. Click **Restore all** or apply **Battlefield / CoD** to turn the other anticheats back on.
 - BIOS, Windows and anticheat changes run at the same time. The activity log shows how long each profile took.
@@ -163,7 +162,7 @@ Turning one off saves each service's original startup type to `C:\ProgramData\An
 - **System-level changes:** This tool modifies **BIOS NVRAM** (when enabled and supported), **DeviceGuard registry keys**, and **kernel service `Start` values**. Run only on machines you own.
 - **Create a backup first:** Always create a Windows Restore Point and note your current BIOS configuration before applying firmware presets.
 - **HVCI & driver blocklist:** Kernel flash drivers (`amifldrv64.sys`) may be blocked by the Windows Vulnerable Driver Blocklist when Memory Integrity (HVCI) is active. Disable *Auto BIOS writes* in the app or use the *Reboot to BIOS* button if your board blocks runtime NVRAM writes.
-- **NX / XD:** only the manual NX switch and the BIOS **All Off** button can turn it off. Profiles never do. On many Intel boards, 64-bit Windows will not boot with XD off until it is turned back on in BIOS setup.
+- **NX / XD:** BIOS toggles change only the BIOS. On many Intel boards, 64-bit Windows will not boot with XD off until it is turned back on in BIOS setup.
 - **Group Policy:** if a DeviceGuard policy already exists under `HKLM\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard`, the app updates it too, because policy values override the normal toggles.
 - **Power cycle for firmware:** CPU virtualization (`SVM` / `Intel VT-x`) and `IOMMU` changes saved to NVRAM often require a **full power cycle** (shut down, then power on) rather than a warm restart.
 

@@ -50,9 +50,7 @@ public sealed record PresetDefinition(
             ChangeAction.Off, ChangeAction.Off, ChangeAction.Off, ChangeAction.Off, ChangeAction.Off)
     };
 
-    /// <summary>
-    /// NX is only ever turned on. Off gives no FPS and can stop 64-bit Windows from booting.
-    /// </summary>
+    /// <summary>NX follows the profile in both directions, by the owner's choice (see CLAUDE.md).</summary>
     public IReadOnlyDictionary<BiosSetting, bool> BiosChanges => Bios switch
     {
         ChangeAction.On => new Dictionary<BiosSetting, bool>
@@ -64,7 +62,8 @@ public sealed record PresetDefinition(
         ChangeAction.Off => new Dictionary<BiosSetting, bool>
         {
             [BiosSetting.Iommu] = false,
-            [BiosSetting.Svm] = false
+            [BiosSetting.Svm] = false,
+            [BiosSetting.Nx] = false
         },
         _ => new Dictionary<BiosSetting, bool>()
     };
