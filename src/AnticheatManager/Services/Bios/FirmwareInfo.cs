@@ -146,7 +146,7 @@ public static class FirmwareInfo
 
         if (haystack.Contains("lenovo")) return "Lenovo";
         if (haystack.Contains("dell")) return "Dell";
-        if (haystack.Contains("hewlett") || haystack.Contains("hp") || haystack.Contains("hp inc")) return "HP";
+        if (haystack.Contains("hewlett") || Regex.IsMatch(haystack, @"\bhp\b")) return "HP";
         if (haystack.Contains("asus") || haystack.Contains("asustek")) return "ASUS";
         if (haystack.Contains("msi") || haystack.Contains("micro-star")) return "MSI";
         if (haystack.Contains("gigabyte")) return "Gigabyte";

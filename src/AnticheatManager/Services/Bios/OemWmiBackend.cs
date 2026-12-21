@@ -48,7 +48,7 @@ public sealed class OemWmiBackend : IBiosBackend
         };
     }
 
-    public Task<BiosApplyResult> SetSecurityAsync(bool enable, CancellationToken ct = default)
+    public Task<BiosApplyResult> ApplyAsync(IReadOnlyDictionary<BiosSetting, bool> changes, CancellationToken ct = default)
     {
         return Task.Run(() =>
         {
@@ -58,27 +58,47 @@ public sealed class OemWmiBackend : IBiosBackend
                     $"{_vendor} firmware writes are not supported by this backend. Change the settings manually in firmware setup.");
             }
 
+            if (changes.Count == 0)
+            {
+                return BiosApplyResult.Ok("no BIOS changes requested");
+            }
+
             try
             {
                 var settings = ReadSettings();
                 var messages = new List<string>();
                 var anyOk = false;
                 var anyChanged = false;
+                var anyRejected = false;
+
+                using var session = CimSession.Create(null);
 
                 foreach (var (setting, _, patterns) in BiosCatalog.All)
                 {
-                    var (ok, changed) = ApplySetting(settings, BiosCatalog.LabelFor(setting), patterns, enable, messages);
+                    if (!changes.TryGetValue(setting, out var enable))
+                    {
+                        continue;
+                    }
+
+                    var (found, ok, changed) = ApplySetting(
+                        session, settings, BiosCatalog.LabelFor(setting), patterns, enable, messages);
                     anyOk |= ok;
                     anyChanged |= changed;
+                    anyRejected |= found && !ok;
                 }
 
+                var saved = true;
                 if (anyChanged && _vendor == "Lenovo")
                 {
-                    SaveLenovo();
+                    saved = SaveLenovo(session);
+                    if (!saved)
+                    {
+                        messages.Add("Lenovo firmware did not save the changes");
+                    }
                 }
 
                 var summary = string.Join("; ", messages);
-                return anyOk
+                return anyOk && !anyRejected && saved
                     ? BiosApplyResult.Ok(summary + (anyChanged ? " (reboot required)" : ""))
                     : BiosApplyResult.Failed(summary);
             }
@@ -89,41 +109,8 @@ public sealed class OemWmiBackend : IBiosBackend
         }, ct);
     }
 
-    public Task<BiosApplyResult> SetOptionAsync(BiosSetting setting, bool enable, CancellationToken ct = default)
-    {
-        return Task.Run(() =>
-        {
-            if (IsReadOnly)
-            {
-                return BiosApplyResult.NotSupported(
-                    $"{_vendor} firmware writes are not supported by this backend. Change the setting manually in firmware setup.");
-            }
-
-            try
-            {
-                var settings = ReadSettings();
-                var (label, patterns) = BiosCatalog.Get(setting);
-                var messages = new List<string>();
-                var (ok, changed) = ApplySetting(settings, label, patterns, enable, messages);
-
-                if (changed && _vendor == "Lenovo")
-                {
-                    SaveLenovo();
-                }
-
-                var summary = string.Join("; ", messages);
-                return ok
-                    ? BiosApplyResult.Ok(summary + (changed ? " (reboot required)" : ""))
-                    : BiosApplyResult.Failed(summary);
-            }
-            catch (Exception ex)
-            {
-                return BiosApplyResult.Failed($"{_vendor} WMI write failed: {ex.Message}");
-            }
-        }, ct);
-    }
-
-    private (bool Ok, bool Changed) ApplySetting(
+    private (bool Found, bool Ok, bool Changed) ApplySetting(
+        CimSession session,
         IReadOnlyList<(string Name, string Value)> settings,
         string label,
         string[] patterns,
@@ -136,31 +123,31 @@ public sealed class OemWmiBackend : IBiosBackend
         if (match.Name is null)
         {
             messages.Add($"{label}: setting not exposed by firmware");
-            return (false, false);
+            return (false, false, false);
         }
 
         var target = enable ? "Enabled" : "Disabled";
         if (FirmwareInfo.NormalizeToggle(match.Value) == (enable ? "On" : "Off"))
         {
             messages.Add($"{label}: already {target}");
-            return (true, false);
+            return (true, true, false);
         }
 
         var written = _vendor switch
         {
-            "Lenovo" => InvokeLenovo(match.Name, target),
-            "HP" => InvokeHp(match.Name, target),
+            "Lenovo" => InvokeLenovo(session, match.Name, target),
+            "HP" => InvokeHp(session, match.Name, target),
             _ => false
         };
 
         if (!written)
         {
             messages.Add($"{label}: firmware rejected {match.Name}");
-            return (false, false);
+            return (true, false, false);
         }
 
         messages.Add($"{label}: {match.Name} -> {target}");
-        return (true, true);
+        return (true, true, true);
     }
 
     private List<(string Name, string Value)> ReadSettings()
@@ -223,9 +210,8 @@ public sealed class OemWmiBackend : IBiosBackend
         return settings;
     }
 
-    private static bool InvokeLenovo(string name, string value)
+    private static bool InvokeLenovo(CimSession session, string name, string value)
     {
-        using var session = CimSession.Create(null);
         var instance = session
             .QueryInstances(@"root\wmi", "WQL", "SELECT * FROM Lenovo_SetBiosSetting")
             .FirstOrDefault();
@@ -244,36 +230,28 @@ public sealed class OemWmiBackend : IBiosBackend
         return IsSuccess(result);
     }
 
-    private static void SaveLenovo()
+    private static bool SaveLenovo(CimSession session)
     {
-        try
+        var instance = session
+            .QueryInstances(@"root\wmi", "WQL", "SELECT * FROM Lenovo_SaveBiosSettings")
+            .FirstOrDefault();
+
+        if (instance is null)
         {
-            using var session = CimSession.Create(null);
-            var instance = session
-                .QueryInstances(@"root\wmi", "WQL", "SELECT * FROM Lenovo_SaveBiosSettings")
-                .FirstOrDefault();
-
-            if (instance is null)
-            {
-                return;
-            }
-
-            var parameters = new CimMethodParametersCollection
-            {
-                CimMethodParameter.Create("parameter", "x,ACPI", CimType.String, CimFlags.In)
-            };
-
-            session.InvokeMethod(@"root\wmi", instance, "SaveBiosSettings", parameters);
+            return false;
         }
-        catch
+
+        var parameters = new CimMethodParametersCollection
         {
-            // Settings still apply on the next firmware save/reboot where supported.
-        }
+            CimMethodParameter.Create("parameter", "x,ACPI", CimType.String, CimFlags.In)
+        };
+
+        var result = session.InvokeMethod(@"root\wmi", instance, "SaveBiosSettings", parameters);
+        return IsSuccess(result);
     }
 
-    private static bool InvokeHp(string name, string value)
+    private static bool InvokeHp(CimSession session, string name, string value)
     {
-        using var session = CimSession.Create(null);
         var instance = session
             .QueryInstances(@"root\HP\InstrumentedBIOS", "WQL", "SELECT * FROM HP_BIOSSettingInterface")
             .FirstOrDefault();
@@ -296,15 +274,15 @@ public sealed class OemWmiBackend : IBiosBackend
 
     private static bool IsSuccess(CimMethodResult result)
     {
-        try
+        // Both vendors report through an out parameter named "return": HP a number, Lenovo a
+        // text such as "Success" or "Access Denied".
+        var value = (result.OutParameters["return"] ?? result.ReturnValue)?.Value;
+        return value switch
         {
-            var returnValue = result.ReturnValue?.Value;
-            return returnValue is null || Convert.ToInt32(returnValue) == 0;
-        }
-        catch
-        {
-            return true;
-        }
+            null => true,
+            string text => text.Trim() is "0" || text.Trim().Equals("Success", StringComparison.OrdinalIgnoreCase),
+            _ => Convert.ToInt32(value) == 0
+        };
     }
 
     private static string Resolve(IReadOnlyList<(string Name, string Value)> settings, string[] patterns)

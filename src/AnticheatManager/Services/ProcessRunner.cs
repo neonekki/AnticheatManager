@@ -38,34 +38,44 @@ public static class ProcessRunner
             throw new InvalidOperationException($"Failed to start {fileName}.");
         }
 
-        var stdout = process.StandardOutput.ReadToEndAsync(ct);
-        var stderr = process.StandardError.ReadToEndAsync(ct);
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
 
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         if (timeout is { } limit)
         {
-            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(limit);
-            try
-            {
-                await process.WaitForExitAsync(cts.Token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                try { process.Kill(entireProcessTree: true); } catch { /* already gone */ }
-                return new ProcessResult(-1, await SafeReadAsync(stdout), (await SafeReadAsync(stderr) + " [timed out]").Trim());
-            }
-        }
-        else
-        {
-            await process.WaitForExitAsync(ct).ConfigureAwait(false);
         }
 
-        return new ProcessResult(process.ExitCode, await SafeReadAsync(stdout), await SafeReadAsync(stderr));
+        try
+        {
+            await process.WaitForExitAsync(cts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            try { process.Kill(entireProcessTree: true); } catch { /* already gone */ }
+
+            // Kill returns before the process is gone, and one stuck in a driver call may never
+            // exit: wait so the caller does not start a second instance, but not forever.
+            using var grace = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            try { await process.WaitForExitAsync(grace.Token).ConfigureAwait(false); }
+            catch (OperationCanceledException) { /* still stuck */ }
+
+            ct.ThrowIfCancellationRequested();
+            var output = await SafeReadAsync(stdout, grace.Token).ConfigureAwait(false);
+            var error = await SafeReadAsync(stderr, grace.Token).ConfigureAwait(false);
+            return new ProcessResult(-1, output, (error + " [timed out]").Trim());
+        }
+
+        return new ProcessResult(
+            process.ExitCode,
+            await SafeReadAsync(stdout, ct).ConfigureAwait(false),
+            await SafeReadAsync(stderr, ct).ConfigureAwait(false));
     }
 
-    private static async Task<string> SafeReadAsync(Task<string> read)
+    private static async Task<string> SafeReadAsync(Task<string> read, CancellationToken ct)
     {
-        try { return await read.ConfigureAwait(false); }
+        try { return await read.WaitAsync(ct).ConfigureAwait(false); }
         catch { return string.Empty; }
     }
 

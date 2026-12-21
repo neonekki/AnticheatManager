@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using AnticheatManager.Models;
 using AnticheatManager.Services;
 using AnticheatManager.Services.Bios;
@@ -30,6 +31,8 @@ public partial class MainViewModel : ObservableObject
 
     private IBiosBackend? _bios;
     private string _biosSignature = "";
+    private string? _liveSvm;
+    private readonly SemaphoreSlim _biosGate = new(1, 1);
     private bool _initializing = true;
 
     public MainViewModel()
@@ -43,6 +46,14 @@ public partial class MainViewModel : ObservableObject
 
         ValorantSecurityOn = _settings.ValorantSecurityOn;
         AttemptBiosWrites = _settings.AttemptBiosWrites;
+
+        foreach (var definition in PresetDefinition.All)
+        {
+            Presets.Add(new PresetItem(definition));
+        }
+
+        SyncValorantPreset();
+        ActivePresetLabel = "Checking…";
 
         BiosBackendBrush = _mutedFg;
         BiosBackendBgBrush = _mutedBg;
@@ -103,6 +114,10 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<LogEntry> FilteredLog { get; } = new();
     public ObservableCollection<string> ManualActionItems { get; } = new();
     public ObservableCollection<AnticheatItem> OtherAnticheats { get; } = new();
+    public ObservableCollection<PresetItem> Presets { get; } = new();
+
+    [ObservableProperty]
+    public partial string ActivePresetLabel { get; set; }
 
     [ObservableProperty]
     public partial bool HasOtherAnticheats { get; set; }
@@ -281,36 +296,6 @@ public partial class MainViewModel : ObservableObject
 
     public string BiosExportPath => Path.Combine(_workingDirectory, "scewin_export.txt");
 
-    public string ValorantSecurityBadge => ValorantSecurityOn ? "SEC ON" : "SEC OFF";
-
-    public string ValorantPresetSummary => ValorantSecurityOn
-        ? "Security on · FACEIT off · Vanguard on"
-        : "Security off · FACEIT off · Vanguard on";
-
-    public string ActivePresetLabel
-    {
-        get
-        {
-            if (IsNormalPresetActive) return "Normal";
-            if (IsFaceitPresetActive) return "FACEIT";
-            if (IsValorantPresetActive) return "Valorant";
-            return "Custom";
-        }
-    }
-
-    public bool IsNormalPresetActive => !VbsOn && !HvciOn && !FaceitOn && !VanguardOn;
-
-    public bool IsFaceitPresetActive => VbsOn && HvciOn && (FaceitOn || !FaceitInstalled) && !VanguardOn;
-
-    public bool IsValorantPresetActive
-    {
-        get
-        {
-            var expectedSecurity = ValorantSecurityOn;
-            return VbsOn == expectedSecurity && HvciOn == expectedSecurity && !FaceitOn && (VanguardOn || !VanguardInstalled);
-        }
-    }
-
     public async Task InitializeAsync()
     {
         AddLog("Anticheat Manager started with administrator rights.");
@@ -330,10 +315,19 @@ public partial class MainViewModel : ObservableObject
 
         IsBusy = true;
         StatusLine = "Reading system state…";
+        var biosRefresh = includeBios && !IsBiosBusy ? RefreshBiosAsync() : Task.CompletedTask;
 
         try
         {
-            var ws = await _windows.GetStatusAsync();
+            var windowsQuery = _windows.GetStatusAsync();
+            var boardQuery = Task.Run(FirmwareInfo.GetBoardInfo);
+            var anticheatQuery = _anticheat.GetStatusesAsync();
+            await Task.WhenAll(windowsQuery, boardQuery, anticheatQuery);
+
+            var ws = await windowsQuery;
+            var board = await boardQuery;
+            var statuses = await anticheatQuery;
+
             VbsText = ws.VbsText;
             (VbsBrush, VbsBgBrush) = ws.VbsLiveStatus switch
             {
@@ -351,7 +345,6 @@ public partial class MainViewModel : ObservableObject
             PendingRebootBadgeText = ws.PendingReboot ? "REBOOT NEEDED" : "IN SYNC";
             (PendingRebootBrush, PendingRebootBgBrush) = ws.PendingReboot ? (_amberFg, _amberBg) : (_greenFg, _greenBg);
 
-            var board = await Task.Run(FirmwareInfo.GetBoardInfo);
             BoardInfo = string.IsNullOrWhiteSpace(board.Board)
                 ? (string.IsNullOrWhiteSpace(board.Vendor) ? "Unknown board" : board.Vendor)
                 : $"{board.Vendor} · {board.Board}";
@@ -362,7 +355,7 @@ public partial class MainViewModel : ObservableObject
             IommuLabel = FirmwareInfo.IommuLabel;
             NxLabel = FirmwareInfo.NxLabel;
 
-            var faceit = await _anticheat.GetStatusAsync(AnticheatTarget.Faceit);
+            var faceit = statuses[AnticheatTarget.Faceit];
             FaceitInstalled = faceit.Installed;
             FaceitStatus = !faceit.Installed ? "NOT INSTALLED" : faceit.Disabled ? "OFF" : "ON";
             FaceitDetail = !faceit.Installed
@@ -371,7 +364,7 @@ public partial class MainViewModel : ObservableObject
             FaceitOn = faceit.Enabled;
             (FaceitBrush, FaceitBgBrush) = BadgeForAnticheat(faceit);
 
-            var vanguard = await _anticheat.GetStatusAsync(AnticheatTarget.Vanguard);
+            var vanguard = statuses[AnticheatTarget.Vanguard];
             VanguardInstalled = vanguard.Installed;
             VanguardStatus = !vanguard.Installed ? "NOT INSTALLED" : vanguard.Disabled ? "OFF" : "ON";
             VanguardDetail = !vanguard.Installed
@@ -380,15 +373,10 @@ public partial class MainViewModel : ObservableObject
             VanguardOn = vanguard.Enabled;
             (VanguardBrush, VanguardBgBrush) = BadgeForAnticheat(vanguard);
 
-            var others = new List<(AnticheatTarget Target, AnticheatStatus Status)>();
-            foreach (var target in AnticheatTarget.Others)
-            {
-                var status = await _anticheat.GetStatusAsync(target);
-                if (status.Installed)
-                {
-                    others.Add((target, status));
-                }
-            }
+            var others = AnticheatTarget.Others
+                .Select(target => (Target: target, Status: statuses[target]))
+                .Where(item => item.Status.Installed)
+                .ToList();
 
             SyncOtherAnticheats(others);
             CanRestoreAnticheats = faceit.Disabled || vanguard.Disabled || others.Any(item => item.Status.Disabled);
@@ -422,7 +410,7 @@ public partial class MainViewModel : ObservableObject
                 (SecuritySuiteBrush, SecuritySuiteBgBrush) = (_amberFg, _amberBg);
             }
 
-            NotifyPresetStateChanged();
+            UpdateActivePreset();
             // A toggle the user flipped keeps its flipped look unless the bound value is raised again.
             foreach (var name in new[] { nameof(VbsOn), nameof(HvciOn), nameof(FaceitOn), nameof(VanguardOn) })
             {
@@ -440,10 +428,7 @@ public partial class MainViewModel : ObservableObject
             IsBusy = false;
         }
 
-        if (includeBios && !IsBiosBusy)
-        {
-            await RefreshBiosAsync();
-        }
+        await biosRefresh;
     }
 
     /// <summary>
@@ -452,20 +437,30 @@ public partial class MainViewModel : ObservableObject
     /// </summary>
     public async Task RefreshBiosAsync()
     {
-        if (IsBiosBusy)
-        {
-            return;
-        }
-
+        await _biosGate.WaitAsync();
         IsBiosBusy = true;
+
         try
         {
-            if (_bios is null)
-            {
-                _bios = await BiosBackendResolver.ResolveAsync(_toolDirectory, _workingDirectory);
-            }
+            await RefreshBiosCoreAsync();
+        }
+        finally
+        {
+            IsBiosBusy = false;
+            _biosGate.Release();
+        }
+    }
 
-            var bios = await _bios.GetStatusAsync();
+    // Backends do WMI, file and process work before their first await, so they are started off the UI thread.
+    private async Task<IBiosBackend> GetBiosBackendAsync() =>
+        _bios ??= await Task.Run(() => BiosBackendResolver.ResolveAsync(_toolDirectory, _workingDirectory));
+
+    private async Task RefreshBiosCoreAsync()
+    {
+        try
+        {
+            var backend = await GetBiosBackendAsync();
+            var bios = await Task.Run(() => backend.GetStatusAsync());
             OnPropertyChanged(nameof(CanWriteBios));
             OnPropertyChanged(nameof(CanToggleBios));
 
@@ -489,10 +484,13 @@ public partial class MainViewModel : ObservableObject
             OnPropertyChanged(nameof(BiosSvmOn));
             OnPropertyChanged(nameof(BiosNxOn));
 
-            var liveSvm = bios.Svm == "On"
-                ? await Task.Run(FirmwareInfo.QueryProcessorVirtualizationFirmwareEnabled)
-                : null;
-            var rebootNotice = liveSvm == "Off"
+            // The live value cannot change before a reboot, so one WMI query is enough.
+            if (bios.Svm == "On")
+            {
+                _liveSvm ??= await Task.Run(FirmwareInfo.QueryProcessorVirtualizationFirmwareEnabled);
+            }
+
+            var rebootNotice = bios.Svm == "On" && _liveSvm == "Off"
                 ? "CPU virtualization is saved in BIOS, but Windows still sees it as off. Shut down and power back on (full power cycle) to apply."
                 : null;
 
@@ -528,14 +526,16 @@ public partial class MainViewModel : ObservableObject
             }
 
             UpdateBiosCapabilitySummary(bios.ReadOnly, bios.Backend);
+
+            // While busy the Windows and anticheat values are stale; RefreshAsync updates the active profile afterwards.
+            if (!IsBusy)
+            {
+                UpdateActivePreset();
+            }
         }
         catch (Exception ex)
         {
             AddLog($"BIOS refresh failed: {ex.Message}", LogLevel.Error);
-        }
-        finally
-        {
-            IsBiosBusy = false;
         }
     }
 
@@ -674,15 +674,12 @@ public partial class MainViewModel : ObservableObject
 
         try
         {
-            foreach (var target in AnticheatTarget.All)
-            {
-                var status = await _anticheat.GetStatusAsync(target);
-                if (status.Installed && status.Disabled)
-                {
-                    failures += await SetAnticheatCoreAsync(target, true);
-                    restored++;
-                }
-            }
+            var statuses = await _anticheat.GetStatusesAsync();
+            var results = await Task.WhenAll(AnticheatTarget.All
+                .Where(target => statuses[target] is { Installed: true, Disabled: true })
+                .Select(target => SetAnticheatCoreAsync(target, true)));
+            restored = results.Length;
+            failures = results.Sum();
         }
         finally
         {
@@ -720,18 +717,71 @@ public partial class MainViewModel : ObservableObject
         HasOtherAnticheats = OtherAnticheats.Count > 0;
     }
 
-    public PresetDefinition GetDefinition(Preset preset) => preset switch
+    /// <summary>Bullet list of what a profile will do on this PC, plus its warnings.</summary>
+    public string DescribeChanges(PresetDefinition definition)
     {
-        Preset.Normal => new PresetDefinition(Preset.Normal, "Normal",
-            ChangeAction.Off, ChangeAction.Off, ChangeAction.Off),
-        Preset.Faceit => new PresetDefinition(Preset.Faceit, "FACEIT",
-            ChangeAction.On, ChangeAction.On, ChangeAction.Off),
-        _ => new PresetDefinition(Preset.Valorant, "Valorant",
-            ValorantSecurityOn ? ChangeAction.On : ChangeAction.Off, ChangeAction.Off, ChangeAction.On)
-    };
+        var lines = new List<string>();
+
+        void Add(string name, ChangeAction action)
+        {
+            if (action != ChangeAction.Keep)
+            {
+                lines.Add($"• {name}: {(action == ChangeAction.On ? "on" : "off")}");
+            }
+        }
+
+        Add("VBS and Memory Integrity (HVCI)", definition.Security);
+
+        if (!AttemptBiosWrites)
+        {
+            lines.Add("• BIOS: not changed, BIOS writes are off in Settings");
+        }
+        else if (_bios is { IsReadOnly: true })
+        {
+            lines.Add("• BIOS: not changed, this board blocks writes from Windows");
+        }
+        else
+        {
+            Add("BIOS " + string.Join(", ", definition.BiosChanges.Keys.Select(BiosCatalog.LabelFor)), definition.Bios);
+        }
+
+        if (FaceitInstalled)
+        {
+            Add("FACEIT AC", definition.Faceit);
+        }
+
+        if (VanguardInstalled)
+        {
+            Add("Riot Vanguard", definition.Vanguard);
+        }
+
+        var others = OtherAnticheats.Where(item => !Matches(definition.Others, item.IsOn)).Select(item => item.Name).ToList();
+        if (others.Count > 0)
+        {
+            Add(string.Join(", ", others), definition.Others);
+        }
+
+        var text = string.Join("\n", lines);
+        if (definition.Others == ChangeAction.Off)
+        {
+            text += "\n\nOnline games that use these anticheats will not start until \"Restore all\" or a profile that uses them turns them back on.";
+        }
+
+        if (SecureBootWarning(definition) is { } warning)
+        {
+            text += $"\n\n{warning}";
+        }
+
+        return text + "\n\nThe changes take effect after a restart.";
+    }
+
+    private static string? SecureBootWarning(PresetDefinition definition) =>
+        definition.NeedsSecureBoot && FirmwareInfo.GetSecureBootText() != "On"
+            ? "Secure Boot is not on. These games need it, and Battlefield 6 will not start without it. Turn it on in BIOS setup."
+            : null;
 
     /// <returns>True when every step succeeded, so the caller may restart.</returns>
-    public async Task<bool> ApplyPresetAsync(Preset preset)
+    public async Task<bool> ApplyPresetAsync(PresetDefinition definition)
     {
         if (IsBusy)
         {
@@ -739,32 +789,53 @@ public partial class MainViewModel : ObservableObject
         }
 
         IsBusy = true;
-        var definition = GetDefinition(preset);
+        var timer = Stopwatch.StartNew();
         AddLog($"Preset {definition.Name}: {definition.Summary}");
+        if (SecureBootWarning(definition) is { } warning)
+        {
+            AddLog(warning, LogLevel.Warning);
+        }
+
         var failures = 0;
 
         try
         {
+            // BIOS, Windows and each anticheat are independent, so they run at the same time.
+            var bios = definition.Bios != ChangeAction.Keep && AttemptBiosWrites
+                ? ApplyBiosAsync(definition.BiosChanges)
+                : null;
+
+            var steps = new List<Task<int>>();
             if (definition.Security != ChangeAction.Keep)
             {
-                failures += await SetSecurityCoreAsync(definition.Security == ChangeAction.On);
+                steps.Add(SetSecurityCoreAsync(definition.Security == ChangeAction.On));
             }
 
             if (definition.Faceit != ChangeAction.Keep)
             {
-                failures += await SetAnticheatCoreAsync(AnticheatTarget.Faceit, definition.Faceit == ChangeAction.On);
+                steps.Add(SetAnticheatCoreAsync(AnticheatTarget.Faceit, definition.Faceit == ChangeAction.On));
             }
 
             if (definition.Vanguard != ChangeAction.Keep)
             {
-                failures += await SetAnticheatCoreAsync(AnticheatTarget.Vanguard, definition.Vanguard == ChangeAction.On);
+                steps.Add(SetAnticheatCoreAsync(AnticheatTarget.Vanguard, definition.Vanguard == ChangeAction.On));
             }
 
-            // Awaited inside the busy window so the preset only reports "applied" after the firmware write.
-            if (definition.Security != ChangeAction.Keep && AttemptBiosWrites)
+            if (definition.Others != ChangeAction.Keep)
             {
-                await SetAllBiosAsync(definition.Security == ChangeAction.On, logReadOnly: false);
+                steps.Add(SetOtherAnticheatsCoreAsync(definition.Others == ChangeAction.On));
             }
+
+            StatusLine = $"Applying {definition.Name}…";
+            failures = (await Task.WhenAll(steps)).Sum();
+
+            if (bios is not null && await bios is { Success: false, Unsupported: false })
+            {
+                failures++;
+            }
+
+            _settings.LastPreset = definition.Id;
+            _settingsService.Save(_settings);
         }
         finally
         {
@@ -772,10 +843,30 @@ public partial class MainViewModel : ObservableObject
         }
 
         await RefreshAsync(includeBios: false);
+        AddLog($"Preset {definition.Name} finished in {timer.Elapsed.TotalSeconds:0.0} s",
+            failures == 0 ? LogLevel.Success : LogLevel.Warning);
         StatusLine = failures == 0
             ? $"Preset {definition.Name} applied — reboot required"
             : $"Preset {definition.Name} applied with errors — see log";
         return failures == 0;
+    }
+
+    /// <summary>On restores the disabled ones, off disables every installed one.</summary>
+    private async Task<int> SetOtherAnticheatsCoreAsync(bool enable)
+    {
+        try
+        {
+            var statuses = await _anticheat.GetStatusesAsync();
+            var results = await Task.WhenAll(AnticheatTarget.Others
+                .Where(target => statuses[target].Installed && (!enable || statuses[target].Disabled))
+                .Select(target => SetAnticheatCoreAsync(target, enable)));
+            return results.Sum();
+        }
+        catch (Exception ex)
+        {
+            AddLog($"Other anticheats change failed: {ex.Message}", LogLevel.Error);
+            return 1;
+        }
     }
 
     public async Task SetBiosSettingAsync(BiosSetting setting, bool enable)
@@ -785,99 +876,65 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        IsBiosBusy = true;
-        var (label, _) = BiosCatalog.Get(setting);
+        var label = BiosCatalog.LabelFor(setting);
         StatusLine = $"Saving {label} to BIOS…";
         AddLog($"BIOS {label} → {(enable ? "On" : "Off")}");
 
-        try
-        {
-            _bios ??= await BiosBackendResolver.ResolveAsync(_toolDirectory, _workingDirectory);
-            OnPropertyChanged(nameof(CanWriteBios));
-            OnPropertyChanged(nameof(CanToggleBios));
-
-            if (_bios.IsReadOnly)
-            {
-                AddLog("BIOS is read-only; use Reboot to BIOS to change it manually.", LogLevel.Warning);
-                StatusLine = "BIOS is read-only";
-            }
-            else
-            {
-                var result = await _bios.SetOptionAsync(setting, enable);
-                var level = result.Success
-                    ? (result.Message.Contains("still reports", StringComparison.Ordinal) ? LogLevel.Warning : LogLevel.Success)
-                    : (result.Unsupported ? LogLevel.Warning : LogLevel.Error);
-                AddLog($"BIOS: {result.Message}", level);
-                StatusLine = result.Success
-                    ? $"{label} saved — shut down & power on to apply"
-                    : $"{label} failed — see Activity log";
-            }
-        }
-        catch (Exception ex)
-        {
-            AddLog($"BIOS {label} failed: {ex.Message}", LogLevel.Error);
-            StatusLine = $"{label} failed — see Activity log";
-        }
-        finally
-        {
-            IsBiosBusy = false;
-        }
-
-        await RefreshBiosAsync();
+        var result = await ApplyBiosAsync(new Dictionary<BiosSetting, bool> { [setting] = enable });
+        StatusLine = result.Success
+            ? $"{label} saved — shut down & power on to apply"
+            : $"{label} failed — see Activity log";
     }
 
     /// <summary>
     /// Turns IOMMU, SVM/VT-x and NX/XD on or off in BIOS in a single pass. Windows settings are not touched.
     /// </summary>
-    public async Task SetAllBiosAsync(bool enable, bool logReadOnly = true)
+    public async Task SetAllBiosAsync(bool enable)
     {
         if (IsBiosBusy)
         {
             return;
         }
 
-        IsBiosBusy = true;
         StatusLine = enable ? "Saving all BIOS security on…" : "Saving all BIOS security off…";
         AddLog($"BIOS → {(enable ? "All On" : "All Off")}");
 
+        var result = await ApplyBiosAsync(BiosCatalog.All.ToDictionary(item => item.Setting, _ => enable));
+        StatusLine = result.Success
+            ? $"BIOS security {(enable ? "on" : "off")} — shut down & power on to apply"
+            : "BIOS update failed — see Activity log";
+    }
+
+    /// <summary>Writes and re-reads BIOS settings. Waits for a running scan or write to finish first.</summary>
+    private async Task<BiosApplyResult> ApplyBiosAsync(IReadOnlyDictionary<BiosSetting, bool> changes)
+    {
+        await _biosGate.WaitAsync();
+        IsBiosBusy = true;
+
         try
         {
-            _bios ??= await BiosBackendResolver.ResolveAsync(_toolDirectory, _workingDirectory);
-            OnPropertyChanged(nameof(CanWriteBios));
-            OnPropertyChanged(nameof(CanToggleBios));
+            var backend = await GetBiosBackendAsync();
+            var result = backend.IsReadOnly
+                ? BiosApplyResult.NotSupported("skipped, this board blocks writes from Windows. Use Reboot to BIOS to set "
+                    + string.Join(", ", changes.Select(change => $"{BiosCatalog.LabelFor(change.Key)} {(change.Value ? "on" : "off")}"))
+                    + " by hand.")
+                : await Task.Run(() => backend.ApplyAsync(changes));
 
-            if (_bios.IsReadOnly)
-            {
-                if (logReadOnly)
-                {
-                    AddLog("BIOS is read-only; use Reboot to BIOS to change settings manually.", LogLevel.Warning);
-                    StatusLine = "BIOS is read-only";
-                }
-            }
-            else
-            {
-                var result = await _bios.SetSecurityAsync(enable);
-                var level = result.Success
-                    ? (result.Message.Contains("still reports", StringComparison.Ordinal) ? LogLevel.Warning : LogLevel.Success)
-                    : (result.Unsupported ? LogLevel.Warning : LogLevel.Error);
-                AddLog($"BIOS: {result.Message}", level);
-
-                StatusLine = result.Success
-                    ? $"BIOS security {(enable ? "on" : "off")} — shut down & power on to apply"
-                    : "BIOS update failed — see Activity log";
-            }
+            AddLog($"BIOS: {result.Message}",
+                result.Success ? LogLevel.Success : result.Unsupported ? LogLevel.Warning : LogLevel.Error);
+            return result;
         }
         catch (Exception ex)
         {
             AddLog($"BIOS update failed: {ex.Message}", LogLevel.Error);
-            StatusLine = "BIOS update failed — see Activity log";
+            return BiosApplyResult.Failed(ex.Message);
         }
         finally
         {
+            await RefreshBiosCoreAsync();
             IsBiosBusy = false;
+            _biosGate.Release();
         }
-
-        await RefreshBiosAsync();
     }
 
     public async Task SetVbsAsync(bool enable)
@@ -1036,20 +1093,52 @@ public partial class MainViewModel : ObservableObject
         return status.Disabled ? (_roseFg, _roseBg) : (_greenFg, _greenBg);
     }
 
-    private void NotifyPresetStateChanged()
+    /// <summary>
+    /// Several profiles can match the same state, so the last applied one wins while it still matches.
+    /// </summary>
+    private void UpdateActivePreset()
     {
-        OnPropertyChanged(nameof(ActivePresetLabel));
-        OnPropertyChanged(nameof(IsNormalPresetActive));
-        OnPropertyChanged(nameof(IsFaceitPresetActive));
-        OnPropertyChanged(nameof(IsValorantPresetActive));
-        OnPropertyChanged(nameof(ValorantSecurityBadge));
-        OnPropertyChanged(nameof(ValorantPresetSummary));
+        var active = Presets.FirstOrDefault(item => item.Definition.Id == _settings.LastPreset && MatchesState(item.Definition))
+            ?? Presets.FirstOrDefault(item => MatchesState(item.Definition));
+
+        foreach (var item in Presets)
+        {
+            item.IsActive = item == active;
+        }
+
+        ActivePresetLabel = active?.Name ?? "Custom";
+    }
+
+    // BIOS values count only when the app can write them. Otherwise a profile it just applied would show as Custom.
+    private bool MatchesState(PresetDefinition definition) =>
+        Matches(definition.Security, VbsOn)
+        && Matches(definition.Security, HvciOn)
+        && (!FaceitInstalled || Matches(definition.Faceit, FaceitOn))
+        && (!VanguardInstalled || Matches(definition.Vanguard, VanguardOn))
+        && OtherAnticheats.All(item => Matches(definition.Others, item.IsOn))
+        && (!CanWriteBios || (MatchesBios(definition.Bios, BiosIommu) && MatchesBios(definition.Bios, BiosSvm)));
+
+    private static bool Matches(ChangeAction action, bool isOn) =>
+        action == ChangeAction.Keep || isOn == (action == ChangeAction.On);
+
+    private static bool MatchesBios(ChangeAction action, string value) =>
+        value is not ("On" or "Off") || Matches(action, value == "On");
+
+    private void SyncValorantPreset()
+    {
+        var item = Presets.Single(preset => preset.Definition.Id == Preset.Valorant);
+        var security = ValorantSecurityOn ? ChangeAction.On : ChangeAction.Off;
+        item.Definition = item.Definition with { Security = security, Bios = security };
     }
 
     partial void OnIsBusyChanged(bool value)
     {
         OnPropertyChanged(nameof(IsIdle));
         OnPropertyChanged(nameof(IsAnyBusy));
+        foreach (var item in Presets)
+        {
+            item.IsEnabled = !value;
+        }
     }
 
     partial void OnIsBiosBusyChanged(bool value)
@@ -1071,7 +1160,8 @@ public partial class MainViewModel : ObservableObject
         }
         _settings.ValorantSecurityOn = value;
         _settingsService.Save(_settings);
-        NotifyPresetStateChanged();
+        SyncValorantPreset();
+        UpdateActivePreset();
         AddLog($"Setting: Valorant preset security = {(value ? "On" : "Off")}");
     }
 
@@ -1088,6 +1178,7 @@ public partial class MainViewModel : ObservableObject
         if (_bios is not null)
         {
             UpdateBiosCapabilitySummary(_bios.IsReadOnly, _bios.Name);
+            UpdateActivePreset();
         }
         AddLog($"Setting: BIOS writes {(value ? "enabled" : "disabled")}");
     }
@@ -1098,7 +1189,7 @@ public partial class MainViewModel : ObservableObject
             ? "Off. Profiles change Windows and anticheats only."
             : readOnly
                 ? "Your board blocks BIOS writes from Windows. Use Reboot to BIOS to change them by hand."
-                : $"IOMMU, CPU virtualization and NX follow the profile, written with {backendName}.";
+                : $"IOMMU and CPU virtualization follow the profile. NX is only turned on. Written with {backendName}.";
     }
 
     private static string ResolveToolDirectory()

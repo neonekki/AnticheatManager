@@ -12,4 +12,7 @@ public sealed class AppSettings
 
     /// <summary>When false, firmware/BIOS writes are skipped entirely and only Windows settings are changed.</summary>
     public bool AttemptBiosWrites { get; set; } = true;
+
+    /// <summary>Last profile applied. Decides which card is active when several match the same state.</summary>
+    public Preset? LastPreset { get; set; }
 }

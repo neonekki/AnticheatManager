@@ -4,7 +4,7 @@ using Microsoft.UI.Xaml.Media;
 
 namespace AnticheatManager.ViewModels;
 
-/// <summary>One row in the "other anticheats" list: an installed anticheat outside the profiles.</summary>
+/// <summary>One row in the "other anticheats" list: an installed anticheat besides FACEIT and Vanguard.</summary>
 public partial class AnticheatItem : ObservableObject
 {
     public AnticheatItem(AnticheatTarget target) => Target = target;

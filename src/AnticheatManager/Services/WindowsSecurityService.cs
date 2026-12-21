@@ -45,36 +45,38 @@ public sealed class WindowsSecurityService
         };
     }
 
-    public Task<IReadOnlyList<StepResult>> ApplyAsync(bool enable)
-    {
-        var steps = new List<StepResult> { SetVbs(enable), SetHvci(enable) };
-        return Task.FromResult<IReadOnlyList<StepResult>>(steps);
-    }
+    public Task<IReadOnlyList<StepResult>> ApplyAsync(bool enable) =>
+        Task.Run<IReadOnlyList<StepResult>>(() => new[] { SetVbs(enable), SetHvci(enable) });
 
-    public Task<StepResult> SetVbsAsync(bool enable) => Task.FromResult(SetVbs(enable));
+    public Task<StepResult> SetVbsAsync(bool enable) => Task.Run(() => SetVbs(enable));
 
-    public Task<StepResult> SetHvciAsync(bool enable) => Task.FromResult(SetHvci(enable));
+    public Task<StepResult> SetHvciAsync(bool enable) => Task.Run(() => SetHvci(enable));
 
     private static StepResult SetVbs(bool enable)
     {
-        MirrorPolicy("EnableVirtualizationBasedSecurity", enable ? 1 : 0);
-        return WriteDword(DeviceGuardKey, "EnableVirtualizationBasedSecurity", enable ? 1 : 0,
+        var policyFailure = MirrorPolicy("EnableVirtualizationBasedSecurity", enable ? 1 : 0);
+        var step = WriteDword(DeviceGuardKey, "EnableVirtualizationBasedSecurity", enable ? 1 : 0,
             "DeviceGuard.EnableVirtualizationBasedSecurity");
+        return policyFailure ?? step;
     }
 
     private static StepResult SetHvci(bool enable)
     {
         // Policy value 2 = on without UEFI lock, so the app can turn it off again later.
-        MirrorPolicy("HypervisorEnforcedCodeIntegrity", enable ? 2 : 0);
-        return WriteDword(HvciKey, "Enabled", enable ? 1 : 0, "HypervisorEnforcedCodeIntegrity.Enabled");
+        var policyFailure = MirrorPolicy("HypervisorEnforcedCodeIntegrity", enable ? 2 : 0);
+        var step = WriteDword(HvciKey, "Enabled", enable ? 1 : 0, "HypervisorEnforcedCodeIntegrity.Enabled");
+        return policyFailure ?? step;
     }
 
-    private static void MirrorPolicy(string name, int value)
+    private static StepResult? MirrorPolicy(string name, int value)
     {
-        if (ReadDword(PolicyKey, name).HasValue)
+        if (!ReadDword(PolicyKey, name).HasValue)
         {
-            WriteDword(PolicyKey, name, value, "Policy." + name);
+            return null;
         }
+
+        var step = WriteDword(PolicyKey, name, value, "Policy." + name);
+        return step.Success ? null : step;
     }
 
     private static (int? Vbs, bool Hvci) QueryLiveDeviceGuard()
@@ -131,7 +133,7 @@ public sealed class WindowsSecurityService
             }
 
             key.SetValue(name, value, RegistryValueKind.DWord);
-            return StepResult.Ok($"{label} = {value}");
+            return StepResult.Ok(label, value.ToString());
         }
         catch (Exception ex)
         {

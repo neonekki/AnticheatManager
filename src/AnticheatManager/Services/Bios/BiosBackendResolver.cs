@@ -8,7 +8,7 @@ public static class BiosBackendResolver
 
         try
         {
-            var vendor = FirmwareInfo.DetectVendor();
+            var vendor = await Task.Run(FirmwareInfo.DetectVendor, ct);
             if (vendor is "Lenovo" or "HP" or "Dell")
             {
                 var oem = new OemWmiBackend(vendor);

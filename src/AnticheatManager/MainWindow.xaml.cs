@@ -28,14 +28,6 @@ public sealed partial class MainWindow : Window
 
     private readonly SolidColorBrush _presetDefaultBg = new(Color.FromArgb(230, 11, 11, 15));
     private readonly SolidColorBrush _presetHoverBg = new(Color.FromArgb(245, 20, 20, 27));
-    private readonly SolidColorBrush _presetDefaultBorder = new(Color.FromArgb(255, 35, 35, 44));
-    private readonly SolidColorBrush _normalActiveBorder = new(Color.FromArgb(145, 52, 211, 153));
-    private readonly SolidColorBrush _faceitActiveBorder = new(Color.FromArgb(145, 255, 85, 0));
-    private readonly SolidColorBrush _valorantActiveBorder = new(Color.FromArgb(145, 255, 70, 85));
-    private readonly SolidColorBrush _normalGlowBorder = new(Color.FromArgb(210, 52, 211, 153));
-    private readonly SolidColorBrush _faceitGlowBorder = new(Color.FromArgb(210, 255, 85, 0));
-    private readonly SolidColorBrush _valorantGlowBorder = new(Color.FromArgb(210, 255, 70, 85));
-
 
     public MainViewModel ViewModel { get; }
 
@@ -48,9 +40,7 @@ public sealed partial class MainWindow : Window
         ConfigureWindowChrome();
 
         ViewModel.FilteredLog.CollectionChanged += OnLogChanged;
-        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
         SelectTab(0);
-        UpdatePresetBorders();
         _ready = true;
 
         _ = ViewModel.InitializeAsync();
@@ -133,7 +123,7 @@ public sealed partial class MainWindow : Window
 
     private void PresetCard_PointerEntered(object sender, PointerRoutedEventArgs e)
     {
-        if (sender is not Button button || !button.IsEnabled)
+        if (sender is not Button { IsEnabled: true, Tag: PresetItem item } button)
         {
             return;
         }
@@ -141,52 +131,20 @@ public sealed partial class MainWindow : Window
         UpdateCenterPoint(button);
         button.Scale = new Vector3(1.016f, 1.016f, 1f);
         button.Background = _presetHoverBg;
-        button.BorderBrush = (button.Tag as string) switch
-        {
-            "Normal" => _normalGlowBorder,
-            "Faceit" => _faceitGlowBorder,
-            "Valorant" => _valorantGlowBorder,
-            _ => _presetDefaultBorder
-        };
+        button.BorderBrush = item.HoverBorderBrush;
     }
 
     private void PresetCard_PointerExited(object sender, PointerRoutedEventArgs e)
     {
-        if (sender is not Button button)
+        if (sender is not Button { Tag: PresetItem item } button)
         {
             return;
         }
 
         button.Scale = Vector3.One;
         button.Background = _presetDefaultBg;
-        button.BorderBrush = GetRestingPresetBorder(button.Tag as string);
+        button.BorderBrush = item.BorderBrush;
     }
-
-    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName is nameof(MainViewModel.IsNormalPresetActive)
-            or nameof(MainViewModel.IsFaceitPresetActive)
-            or nameof(MainViewModel.IsValorantPresetActive)
-            or nameof(MainViewModel.ActivePresetLabel))
-        {
-            UpdatePresetBorders();
-        }
-    }
-
-    private void UpdatePresetBorders()
-    {
-        PresetNormalCard.BorderBrush = GetRestingPresetBorder("Normal");
-        PresetFaceitCard.BorderBrush = GetRestingPresetBorder("Faceit");
-        PresetValorantCard.BorderBrush = GetRestingPresetBorder("Valorant");
-    }
-
-    private SolidColorBrush GetRestingPresetBorder(string? tag) => tag switch
-    {
-        "Normal" when ViewModel.IsNormalPresetActive => _normalActiveBorder,
-        "Faceit" when ViewModel.IsFaceitPresetActive => _faceitActiveBorder,
-        "Valorant" when ViewModel.IsValorantPresetActive => _valorantActiveBorder,
-        _ => _presetDefaultBorder
-    };
 
     private void PresetCard_PointerPressed(object sender, PointerRoutedEventArgs e)
     {
@@ -384,16 +342,16 @@ public sealed partial class MainWindow : Window
 
     private async void Preset_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: string tag } || !Enum.TryParse<Preset>(tag, out var preset))
+        if (sender is not Button { Tag: PresetItem item })
         {
             return;
         }
 
-        var definition = ViewModel.GetDefinition(preset);
+        var definition = item.Definition;
         var dialog = new ContentDialog
         {
             Title = $"Switch to {definition.Name}?",
-            Content = $"{char.ToUpper(definition.Summary[0])}{definition.Summary[1..]}.\n\nThe changes take effect after a restart.",
+            Content = ViewModel.DescribeChanges(definition),
             PrimaryButtonText = "Apply and restart",
             SecondaryButtonText = "Apply",
             CloseButtonText = "Cancel",
@@ -408,7 +366,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var ok = await ViewModel.ApplyPresetAsync(preset);
+        var ok = await ViewModel.ApplyPresetAsync(definition);
         if (choice == ContentDialogResult.Primary && ok)
         {
             await ViewModel.RebootAsync(toFirmware: false);

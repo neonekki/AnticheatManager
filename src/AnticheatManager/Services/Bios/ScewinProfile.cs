@@ -20,13 +20,15 @@ public sealed class ScewinOption
 public sealed class ScewinQuestion
 {
     public string Name { get; init; } = "";
+    public string Token { get; set; } = "";
+    public string Offset { get; set; } = "";
     public int HeaderIndex { get; init; }
     public List<ScewinOption> Options { get; } = new();
 
     public ScewinOption? Selected => Options.FirstOrDefault(option => option.Selected);
 }
 
-public sealed record ScewinEditResult(bool Success, bool Changed, string Message, IReadOnlyList<string> Diff);
+public sealed record ScewinEditResult(bool Success, bool Changed, string Message, IReadOnlyList<ScewinQuestion> ChangedQuestions);
 
 public static class BiosCatalog
 {
@@ -93,15 +95,38 @@ public static class ScewinProfile
         {
             var line = lines[index];
 
-            var header = HeaderRegex.Match(line);
-            if (header.Success)
+            // Most lines of a 20,000-line export are neither, so skip the regexes by prefix.
+            var body = line.AsSpan().TrimStart();
+            if (body.StartsWith("Setup Question", StringComparison.Ordinal))
             {
-                current = new ScewinQuestion { Name = header.Groups[1].Value.Trim(), HeaderIndex = index };
-                questions.Add(current);
+                var header = HeaderRegex.Match(line);
+                if (header.Success)
+                {
+                    current = new ScewinQuestion { Name = header.Groups[1].Value.Trim(), HeaderIndex = index };
+                    questions.Add(current);
+                }
+
                 continue;
             }
 
-            if (current is null)
+            if (current is null || body.IsEmpty)
+            {
+                continue;
+            }
+
+            if (body.StartsWith("Token", StringComparison.Ordinal))
+            {
+                current.Token = FieldValue(line);
+                continue;
+            }
+
+            if (body.StartsWith("Offset", StringComparison.Ordinal))
+            {
+                current.Offset = FieldValue(line);
+                continue;
+            }
+
+            if (body[0] is not ('*' or '[') && !body.StartsWith("Options", StringComparison.Ordinal))
             {
                 continue;
             }
@@ -162,13 +187,12 @@ public static class ScewinProfile
         var matches = FindQuestions(questions, patterns);
         if (matches.Count == 0)
         {
-            return new ScewinEditResult(false, false, "matching setup question not found", Array.Empty<string>());
+            return new ScewinEditResult(false, false, "matching setup question not found", Array.Empty<ScewinQuestion>());
         }
 
         var messages = new List<string>();
-        var diffs = new List<string>();
+        var changed = new List<ScewinQuestion>();
         var handled = 0;
-        var changed = false;
         var wanted = enable ? "Enabled" : "Disabled";
 
         foreach (var question in matches)
@@ -189,7 +213,7 @@ public static class ScewinProfile
             var current = question.Options.FirstOrDefault(option => IsStarred(lines[option.LineIndex]));
             if (current is not null && current.LineIndex == desired.LineIndex)
             {
-                messages.Add($"'{question.Name}' already {desired.Text}");
+                messages.Add($"already {desired.Text}");
                 continue;
             }
 
@@ -198,15 +222,69 @@ public static class ScewinProfile
                 lines[option.LineIndex] = ClearStar(lines[option.LineIndex]);
             }
 
-            var before = lines[desired.LineIndex];
             lines[desired.LineIndex] = SetStar(lines[desired.LineIndex]);
-            diffs.Add($"- {before.TrimEnd()}");
-            diffs.Add($"+ {lines[desired.LineIndex].TrimEnd()}");
-            messages.Add($"'{question.Name}': {current?.Text ?? "unset"} -> {desired.Text}");
-            changed = true;
+            messages.Add($"{current?.Text ?? "unset"} -> {desired.Text}");
+            changed.Add(question);
         }
 
-        return new ScewinEditResult(handled > 0, changed, string.Join("; ", messages), diffs);
+        var summary = messages
+            .GroupBy(message => message)
+            .Select(group => group.Count() == 1 ? group.Key : $"{group.Key} ({group.Count()} entries)");
+
+        return new ScewinEditResult(handled > 0, changed.Count > 0, string.Join("; ", summary), changed);
+    }
+
+    /// <summary>
+    /// The export header (SCEWIN checks its HIICrc32 against the BIOS) plus the full blocks of
+    /// the changed questions, so an import only touches those.
+    /// </summary>
+    public static List<string> BuildTrimmedScript(
+        IReadOnlyList<string> lines,
+        IReadOnlyList<ScewinQuestion> allQuestions,
+        IReadOnlyCollection<ScewinQuestion> changed)
+    {
+        var wanted = changed.Select(question => question.HeaderIndex).ToHashSet();
+        var script = lines.Take(allQuestions.Count > 0 ? allQuestions[0].HeaderIndex : lines.Count).ToList();
+
+        for (var index = 0; index < allQuestions.Count; index++)
+        {
+            var start = allQuestions[index].HeaderIndex;
+            if (!wanted.Contains(start))
+            {
+                continue;
+            }
+
+            var end = index + 1 < allQuestions.Count ? allQuestions[index + 1].HeaderIndex : lines.Count;
+            for (var line = start; line < end; line++)
+            {
+                script.Add(lines[line]);
+            }
+        }
+
+        return script;
+    }
+
+    /// <summary>
+    /// The matching questions of the edited export that a fresh export does not show at their
+    /// target. Token and Offset tell questions with the same name apart.
+    /// </summary>
+    public static List<ScewinQuestion> FindMismatches(
+        IEnumerable<ScewinQuestion> edited,
+        IEnumerable<ScewinQuestion> fresh,
+        string[] patterns,
+        bool enable)
+    {
+        var actual = FindQuestions(fresh, patterns).ToLookup(question => (question.Name, question.Token, question.Offset));
+
+        return FindQuestions(edited, patterns)
+            .Where(question => SelectTarget(question, enable) is not null)
+            .Where(question =>
+            {
+                var found = actual[(question.Name, question.Token, question.Offset)].ToList();
+                return found.Count == 0 || found.Any(item =>
+                    item.Selected is null || item.Selected != SelectTarget(item, enable));
+            })
+            .ToList();
     }
 
     /// <summary>
@@ -250,6 +328,8 @@ public static class ScewinProfile
         return match.Groups["lead"].Value + match.Groups["assign"].Value + "*"
             + match.Groups["bracket"].Value + match.Groups["text"].Value;
     }
+
+    private static string FieldValue(string line) => StripComment(line[(line.IndexOf('=') + 1)..]);
 
     private static string StripComment(string text)
     {

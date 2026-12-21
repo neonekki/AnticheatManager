@@ -230,170 +230,69 @@
                         </InfoBar>
                         <TextBlock Text="PROFILES" Style="{StaticResource SectionTitleStyle}" />
 
-                        <Grid ColumnSpacing="14">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-
-                            <!-- Normal Preset -->
-                            <Button x:Name="PresetNormalCard" Grid.Column="0" Tag="Normal" Click="Preset_Click"
-                                    IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
-                                    Style="{StaticResource PresetCardButtonStyle}"
-                                    Loaded="InteractiveCard_Loaded" SizeChanged="InteractiveCard_SizeChanged"
-                                    PointerEntered="PresetCard_PointerEntered" PointerExited="PresetCard_PointerExited"
-                                    PointerPressed="PresetCard_PointerPressed" PointerReleased="PresetCard_PointerReleased">
-                                <Button.ScaleTransition>
-                                    <Vector3Transition Duration="0:0:0.16" />
-                                </Button.ScaleTransition>
-                                <Grid>
-                                    <Border VerticalAlignment="Top" Height="2" CornerRadius="14,14,0,0" Opacity="0.85" Background="#10B981" />
-                                    <Grid IsHitTestVisible="False" VerticalAlignment="Top" HorizontalAlignment="Right" Width="130" Height="90">
-                                        <Grid.Background>
-                                            <RadialGradientBrush Center="0.9,0.1" RadiusX="0.9" RadiusY="0.9">
-                                                <GradientStop Color="#1F10B981" Offset="0" />
-                                                <GradientStop Color="#00000000" Offset="1" />
-                                            </RadialGradientBrush>
-                                        </Grid.Background>
-                                    </Grid>
-                                    <StackPanel Padding="15" Spacing="11">
+                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.Presets}">
+                            <ItemsRepeater.Layout>
+                                <UniformGridLayout MinItemWidth="250" MinColumnSpacing="14" MinRowSpacing="14"
+                                                   ItemsStretch="Fill" MaximumRowsOrColumns="4" />
+                            </ItemsRepeater.Layout>
+                            <ItemsRepeater.ItemTemplate>
+                                <DataTemplate x:DataType="vm:PresetItem">
+                                    <Button Tag="{x:Bind}" Click="Preset_Click"
+                                            AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneWay}"
+                                            ToolTipService.ToolTip="{x:Bind Summary, Mode=OneWay}"
+                                            IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
+                                            Style="{StaticResource PresetCardButtonStyle}"
+                                            BorderBrush="{x:Bind BorderBrush, Mode=OneWay}"
+                                            Loaded="InteractiveCard_Loaded" SizeChanged="InteractiveCard_SizeChanged"
+                                            PointerEntered="PresetCard_PointerEntered" PointerExited="PresetCard_PointerExited"
+                                            PointerPressed="PresetCard_PointerPressed" PointerReleased="PresetCard_PointerReleased">
+                                        <Button.ScaleTransition>
+                                            <Vector3Transition Duration="0:0:0.16" />
+                                        </Button.ScaleTransition>
                                         <Grid>
-                                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                                <Border Width="34" Height="34" CornerRadius="9" Background="#1A10B981" BorderBrush="#3D10B981" BorderThickness="1">
-                                                    <FontIcon Glyph="&#xE7F4;" FontSize="15" Foreground="#34D399" />
-                                                </Border>
-                                                <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="Normal" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                                                    <TextBlock Text="Max FPS · Daily" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
-                                                </StackPanel>
+                                            <Border VerticalAlignment="Top" Height="2" CornerRadius="14,14,0,0" Opacity="0.85" Background="{x:Bind AccentBrush}" />
+                                            <Grid IsHitTestVisible="False" VerticalAlignment="Top" HorizontalAlignment="Right" Width="130" Height="90"
+                                                  Background="{x:Bind GlowBrush}" />
+                                            <StackPanel Padding="15" Spacing="11">
+                                                <Grid>
+                                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                                        <Border Width="34" Height="34" CornerRadius="9" Background="{x:Bind AccentFillBrush}" BorderBrush="{x:Bind AccentLineBrush}" BorderThickness="1">
+                                                            <FontIcon Glyph="{x:Bind Glyph}" FontSize="15" Foreground="{x:Bind AccentBrush}" />
+                                                        </Border>
+                                                        <StackPanel VerticalAlignment="Center">
+                                                            <TextBlock Text="{x:Bind Name}" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                                            <TextBlock Text="{x:Bind Tagline}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
+                                                        </StackPanel>
+                                                    </StackPanel>
+                                                    <Border HorizontalAlignment="Right" VerticalAlignment="Top" CornerRadius="5" Padding="7,2"
+                                                            Background="{x:Bind AccentFillBrush}" Visibility="{x:Bind IsActive, Mode=OneWay}">
+                                                        <TextBlock Text="ACTIVE" FontSize="10" FontWeight="Bold" Foreground="{x:Bind AccentBrush}" />
+                                                    </Border>
+                                                </Grid>
+
+                                                <!-- Shrinks the row when four chips do not fit a narrow card -->
+                                                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
+                                                    <ItemsControl ItemsSource="{x:Bind Chips, Mode=OneWay}">
+                                                        <ItemsControl.ItemsPanel>
+                                                            <ItemsPanelTemplate>
+                                                                <StackPanel Orientation="Horizontal" Spacing="5" />
+                                                            </ItemsPanelTemplate>
+                                                        </ItemsControl.ItemsPanel>
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate x:DataType="vm:PresetChip">
+                                                                <Border CornerRadius="5" Padding="6,3" Background="{x:Bind Background}" BorderBrush="{x:Bind BorderBrush}" BorderThickness="1">
+                                                                    <TextBlock Text="{x:Bind Text}" FontSize="10" FontWeight="SemiBold" Foreground="{x:Bind Foreground}" />
+                                                                </Border>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </Viewbox>
                                             </StackPanel>
-                                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" CornerRadius="5" Padding="7,2"
-                                                    Background="#2434D399" Visibility="{x:Bind ViewModel.IsNormalPresetActive, Mode=OneWay}">
-                                                <TextBlock Text="ACTIVE" FontSize="10" FontWeight="Bold" Foreground="#34D399" />
-                                            </Border>
                                         </Grid>
-
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <Border CornerRadius="5" Padding="7,3" Background="#18181F" BorderBrush="#262630" BorderThickness="1">
-                                                <TextBlock Text="SEC OFF" FontSize="10" FontWeight="SemiBold" Foreground="#A1A1AA" />
-                                            </Border>
-                                            <Border CornerRadius="5" Padding="7,3" Background="#18181F" BorderBrush="#262630" BorderThickness="1">
-                                                <TextBlock Text="FACEIT OFF" FontSize="10" FontWeight="SemiBold" Foreground="#A1A1AA" />
-                                            </Border>
-                                            <Border CornerRadius="5" Padding="7,3" Background="#18181F" BorderBrush="#262630" BorderThickness="1">
-                                                <TextBlock Text="VGK OFF" FontSize="10" FontWeight="SemiBold" Foreground="#A1A1AA" />
-                                            </Border>
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Grid>
-                            </Button>
-
-                            <!-- FACEIT Preset -->
-                            <Button x:Name="PresetFaceitCard" Grid.Column="1" Tag="Faceit" Click="Preset_Click"
-                                    IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
-                                    Style="{StaticResource PresetCardButtonStyle}"
-                                    Loaded="InteractiveCard_Loaded" SizeChanged="InteractiveCard_SizeChanged"
-                                    PointerEntered="PresetCard_PointerEntered" PointerExited="PresetCard_PointerExited"
-                                    PointerPressed="PresetCard_PointerPressed" PointerReleased="PresetCard_PointerReleased">
-                                <Button.ScaleTransition>
-                                    <Vector3Transition Duration="0:0:0.16" />
-                                </Button.ScaleTransition>
-                                <Grid>
-                                    <Border VerticalAlignment="Top" Height="2" CornerRadius="14,14,0,0" Opacity="0.85" Background="#FF5500" />
-                                    <Grid IsHitTestVisible="False" VerticalAlignment="Top" HorizontalAlignment="Right" Width="130" Height="90">
-                                        <Grid.Background>
-                                            <RadialGradientBrush Center="0.9,0.1" RadiusX="0.9" RadiusY="0.9">
-                                                <GradientStop Color="#22FF5500" Offset="0" />
-                                                <GradientStop Color="#00000000" Offset="1" />
-                                            </RadialGradientBrush>
-                                        </Grid.Background>
-                                    </Grid>
-                                    <StackPanel Padding="15" Spacing="11">
-                                        <Grid>
-                                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                                <Border Width="34" Height="34" CornerRadius="9" Background="#20FF5500" BorderBrush="#48FF5500" BorderThickness="1">
-                                                    <FontIcon Glyph="&#xE945;" FontSize="15" Foreground="#FB923C" />
-                                                </Border>
-                                                <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="FACEIT" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                                                    <TextBlock Text="CS2 Competitive" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
-                                                </StackPanel>
-                                            </StackPanel>
-                                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" CornerRadius="5" Padding="7,2"
-                                                    Background="#24FB923C" Visibility="{x:Bind ViewModel.IsFaceitPresetActive, Mode=OneWay}">
-                                                <TextBlock Text="ACTIVE" FontSize="10" FontWeight="Bold" Foreground="#FB923C" />
-                                            </Border>
-                                        </Grid>
-
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <Border CornerRadius="5" Padding="7,3" Background="#2034D399">
-                                                <TextBlock Text="SEC ON" FontSize="10" FontWeight="SemiBold" Foreground="#34D399" />
-                                            </Border>
-                                            <Border CornerRadius="5" Padding="7,3" Background="#24FB923C">
-                                                <TextBlock Text="FACEIT ON" FontSize="10" FontWeight="SemiBold" Foreground="#FB923C" />
-                                            </Border>
-                                            <Border CornerRadius="5" Padding="7,3" Background="#18181F" BorderBrush="#262630" BorderThickness="1">
-                                                <TextBlock Text="VGK OFF" FontSize="10" FontWeight="SemiBold" Foreground="#A1A1AA" />
-                                            </Border>
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Grid>
-                            </Button>
-
-                            <!-- Riot Vanguard (Valorant) Preset -->
-                            <Button x:Name="PresetValorantCard" Grid.Column="2" Tag="Valorant" Click="Preset_Click"
-                                    ToolTipService.ToolTip="Vanguard ON, FACEIT OFF. Security follows your VALSEC setting below."
-                                    IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
-                                    Style="{StaticResource PresetCardButtonStyle}"
-                                    Loaded="InteractiveCard_Loaded" SizeChanged="InteractiveCard_SizeChanged"
-                                    PointerEntered="PresetCard_PointerEntered" PointerExited="PresetCard_PointerExited"
-                                    PointerPressed="PresetCard_PointerPressed" PointerReleased="PresetCard_PointerReleased">
-                                <Button.ScaleTransition>
-                                    <Vector3Transition Duration="0:0:0.16" />
-                                </Button.ScaleTransition>
-                                <Grid>
-                                    <Border VerticalAlignment="Top" Height="2" CornerRadius="14,14,0,0" Opacity="0.85" Background="#FF4655" />
-                                    <Grid IsHitTestVisible="False" VerticalAlignment="Top" HorizontalAlignment="Right" Width="130" Height="90">
-                                        <Grid.Background>
-                                            <RadialGradientBrush Center="0.9,0.1" RadiusX="0.9" RadiusY="0.9">
-                                                <GradientStop Color="#22FF4655" Offset="0" />
-                                                <GradientStop Color="#00000000" Offset="1" />
-                                            </RadialGradientBrush>
-                                        </Grid.Background>
-                                    </Grid>
-                                    <StackPanel Padding="15" Spacing="11">
-                                        <Grid>
-                                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                                <Border Width="34" Height="34" CornerRadius="9" Background="#20FF4655" BorderBrush="#48FF4655" BorderThickness="1">
-                                                    <FontIcon Glyph="&#xE7FC;" FontSize="15" Foreground="#FB7185" />
-                                                </Border>
-                                                <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="Vanguard" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                                                    <TextBlock Text="Valorant" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
-                                                </StackPanel>
-                                            </StackPanel>
-                                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" CornerRadius="5" Padding="7,2"
-                                                    Background="#24FB7185" Visibility="{x:Bind ViewModel.IsValorantPresetActive, Mode=OneWay}">
-                                                <TextBlock Text="ACTIVE" FontSize="10" FontWeight="Bold" Foreground="#FB7185" />
-                                            </Border>
-                                        </Grid>
-
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <Border CornerRadius="5" Padding="7,3" Background="#1C38BDF8">
-                                                <TextBlock Text="{x:Bind ViewModel.ValorantSecurityBadge, Mode=OneWay}" FontSize="10" FontWeight="SemiBold" Foreground="#38BDF8" />
-                                            </Border>
-                                            <Border CornerRadius="5" Padding="7,3" Background="#18181F" BorderBrush="#262630" BorderThickness="1">
-                                                <TextBlock Text="FACEIT OFF" FontSize="10" FontWeight="SemiBold" Foreground="#A1A1AA" />
-                                            </Border>
-                                            <Border CornerRadius="5" Padding="7,3" Background="#24FB7185">
-                                                <TextBlock Text="VGK ON" FontSize="10" FontWeight="SemiBold" Foreground="#FB7185" />
-                                            </Border>
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Grid>
-                            </Button>
-                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsRepeater.ItemTemplate>
+                        </ItemsRepeater>
                     </StackPanel>
 
                     <!-- Section 2: Anticheats & Windows Security -->
@@ -477,7 +376,7 @@
                                     </Grid>
                                 </Border>
 
-                                <TextBlock Text="OTHER ANTICHEATS · NOT CHANGED BY PROFILES" Style="{StaticResource SectionTitleStyle}"
+                                <TextBlock Text="OTHER ANTICHEATS · CHANGED BY BATTLEFIELD / COD AND OFFLINE" Style="{StaticResource SectionTitleStyle}"
                                            Margin="0,4,0,0" Visibility="{x:Bind ViewModel.HasOtherAnticheats, Mode=OneWay}" />
                                 <ItemsControl ItemsSource="{x:Bind ViewModel.OtherAnticheats}">
                                     <ItemsControl.ItemTemplate>
@@ -766,7 +665,7 @@
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Spacing="3">
-                                            <TextBlock Text="Security on in Vanguard profile" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                            <TextBlock Text="Security on in Valorant profile" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
                                             <TextBlock Text="Turn on only if Vanguard asks for VBS / HVCI on your account. Off gives the most FPS."
                                                        FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
                                         </StackPanel>

@@ -44,13 +44,7 @@ public sealed class ReadOnlyFallbackBackend : IBiosBackend
         });
     }
 
-    public Task<BiosApplyResult> SetSecurityAsync(bool enable, CancellationToken ct = default)
-    {
-        return Task.FromResult(BiosApplyResult.NotSupported(
-            "No automatic BIOS backend is available. Use the manual steps and Reboot to BIOS."));
-    }
-
-    public Task<BiosApplyResult> SetOptionAsync(BiosSetting setting, bool enable, CancellationToken ct = default)
+    public Task<BiosApplyResult> ApplyAsync(IReadOnlyDictionary<BiosSetting, bool> changes, CancellationToken ct = default)
     {
         return Task.FromResult(BiosApplyResult.NotSupported(
             "No automatic BIOS backend is available. Use the manual steps and Reboot to BIOS."));

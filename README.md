@@ -41,14 +41,24 @@ Grab the latest self-contained Windows x64 build from the [**Releases page**](ht
 
 Switch your entire machine between daily max-FPS gaming and strict competitive anticheat configurations in a single click — with a clear confirmation summary before anything is touched.
 
-| Profile | Target Use | Windows & Firmware Security | FACEIT AC | Riot Vanguard |
-| :--- | :--- | :---: | :---: | :---: |
-| 🟢 **Normal** | Daily use & maximum FPS (lowest overhead) | `OFF` | `OFF` | `OFF` |
-| 🟠 **FACEIT** | Competitive CS2 | `ON` *(VBS + HVCI + BIOS)* | `ON` | `OFF` |
-| 🔴 **Riot Vanguard** | Valorant *(respects `VALSEC` toggle)* | `VALSEC` *(OFF by default)* | `OFF` | `ON` |
+| Profile | Target Use | VBS + HVCI | BIOS (IOMMU, SVM) | FACEIT AC | Riot Vanguard | Other anticheats |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| **Normal** | Daily use & maximum FPS | `OFF` | `OFF` | `OFF` | `OFF` | unchanged |
+| **FACEIT** | Competitive CS2 | `ON` | `ON` | `ON` | `OFF` | unchanged |
+| **Valorant** | Riot Vanguard *(security follows `VALSEC`)* | `VALSEC` *(OFF by default)* | `VALSEC` | `OFF` | `ON` | unchanged |
+| **Tournament** | FACEIT and Vanguard on one setup | `ON` | `ON` | `ON` | `ON` | unchanged |
+| **Battlefield / CoD** | EA Javelin, Ricochet, Easy Anti-Cheat | unchanged | `ON` | `OFF` | `OFF` | `ON` |
+| **Virtual machines** | WSL2, VMware, emulators | `OFF` | `ON` | `OFF` | `OFF` | unchanged |
+| **Secure daily** | Browsing and work | `ON` | `ON` | `OFF` | `OFF` | unchanged |
+| **Offline** | Single player and mods | `OFF` | `OFF` | `OFF` | `OFF` | `OFF` |
+
+- **NX / XD:** profiles with BIOS `ON` turn it on. No profile turns it off.
+- **Battlefield / CoD** warns when Secure Boot is off. Battlefield 6 requires it. The app never changes Secure Boot.
+- **Offline** stops online games that use the disabled anticheats from starting. Click **Restore all** or apply **Battlefield / CoD** to turn the other anticheats back on.
+- BIOS, Windows and anticheat changes run at the same time. The activity log shows how long each profile took.
 
 > [!TIP]
-> **About `VALSEC` (Valorant Security):** By default, the **Valorant** preset leaves VBS/HVCI off for maximum FPS while keeping Vanguard active. If your account is flagged and Vanguard explicitly requires virtualization security, flip **VALSEC** on in *Behaviour & Storage* and the Valorant preset will enable it automatically.
+> **About `VALSEC` (Valorant Security):** By default, the **Valorant** preset leaves VBS/HVCI off for maximum FPS while keeping Vanguard active. If your account is flagged and Vanguard explicitly requires virtualization security, turn on **Security on in Valorant profile** in *Settings & Data* and the Valorant preset will enable it automatically.
 
 ---
 
@@ -140,7 +150,7 @@ For dynamic NVRAM writes on supported AMI Aptio motherboards, place `SCEWIN_64.e
 
 ## 🧩 Other Anticheats
 
-Besides FACEIT and Vanguard, the app finds and can switch off these if installed: Easy Anti-Cheat, BattlEye, EA Javelin, ESEA, PunkBuster, nProtect GameGuard, XIGNCODE3, HoYoverse anticheat, Tencent ACE, EQU8 and NetEase Anti-Cheat. Profiles never touch them.
+Besides FACEIT and Vanguard, the app finds and can switch off these if installed: Easy Anti-Cheat, BattlEye, EA Javelin, ESEA, PunkBuster, nProtect GameGuard, XIGNCODE3, HoYoverse anticheat, Tencent ACE, EQU8, NetEase Anti-Cheat, Denuvo Anti-Cheat, Ricochet and Tencent TenProtect. Two profiles change them: **Battlefield / CoD** turns the disabled ones back on, and **Offline** turns them all off.
 
 Turning one off saves each service's original startup type to `C:\ProgramData\AnticheatManager\backup_<name>.json`. To get them back:
 
@@ -153,7 +163,7 @@ Turning one off saves each service's original startup type to `C:\ProgramData\An
 - **System-level changes:** This tool modifies **BIOS NVRAM** (when enabled and supported), **DeviceGuard registry keys**, and **kernel service `Start` values**. Run only on machines you own.
 - **Create a backup first:** Always create a Windows Restore Point and note your current BIOS configuration before applying firmware presets.
 - **HVCI & driver blocklist:** Kernel flash drivers (`amifldrv64.sys`) may be blocked by the Windows Vulnerable Driver Blocklist when Memory Integrity (HVCI) is active. Disable *Auto BIOS writes* in the app or use the *Reboot to BIOS* button if your board blocks runtime NVRAM writes.
-- **NX / XD:** BIOS toggles change only the BIOS. On many Intel boards, 64-bit Windows will not boot with XD off until it is turned back on in BIOS setup.
+- **NX / XD:** only the manual NX switch and the BIOS **All Off** button can turn it off. Profiles never do. On many Intel boards, 64-bit Windows will not boot with XD off until it is turned back on in BIOS setup.
 - **Group Policy:** if a DeviceGuard policy already exists under `HKLM\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard`, the app updates it too, because policy values override the normal toggles.
 - **Power cycle for firmware:** CPU virtualization (`SVM` / `Intel VT-x`) and `IOMMU` changes saved to NVRAM often require a **full power cycle** (shut down, then power on) rather than a warm restart.
 

@@ -12,7 +12,6 @@ public interface IBiosBackend
 
     Task<BiosStatus> GetStatusAsync(CancellationToken ct = default);
 
-    Task<BiosApplyResult> SetSecurityAsync(bool enable, CancellationToken ct = default);
-
-    Task<BiosApplyResult> SetOptionAsync(BiosSetting setting, bool enable, CancellationToken ct = default);
+    /// <summary>Applies all requested settings in one pass; true turns a setting on.</summary>
+    Task<BiosApplyResult> ApplyAsync(IReadOnlyDictionary<BiosSetting, bool> changes, CancellationToken ct = default);
 }
