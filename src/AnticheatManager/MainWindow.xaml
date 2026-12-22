@@ -233,7 +233,7 @@
                         <ItemsRepeater ItemsSource="{x:Bind ViewModel.Presets}">
                             <ItemsRepeater.Layout>
                                 <UniformGridLayout MinItemWidth="250" MinColumnSpacing="14" MinRowSpacing="14"
-                                                   ItemsStretch="Fill" MaximumRowsOrColumns="4" />
+                                                   ItemsStretch="Fill" MaximumRowsOrColumns="3" />
                             </ItemsRepeater.Layout>
                             <ItemsRepeater.ItemTemplate>
                                 <DataTemplate x:DataType="vm:PresetItem">
@@ -296,7 +296,7 @@
                     </StackPanel>
 
                     <!-- Section 2: Anticheats & Windows Security -->
-                    <Grid ColumnSpacing="14" Height="330">
+                    <Grid ColumnSpacing="14" Height="270">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
@@ -376,8 +376,7 @@
                                     </Grid>
                                 </Border>
 
-                                <TextBlock Text="OTHER ANTICHEATS · CHANGED BY BATTLEFIELD / COD AND OFFLINE" Style="{StaticResource SectionTitleStyle}"
-                                           Margin="0,4,0,0" Visibility="{x:Bind ViewModel.HasOtherAnticheats, Mode=OneWay}" />
+                                <TextBlock Text="OTHER ANTICHEATS" Style="{StaticResource SectionTitleStyle}" Margin="0,4,0,0" />
                                 <ItemsControl ItemsSource="{x:Bind ViewModel.OtherAnticheats}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:AnticheatItem">
@@ -400,6 +399,7 @@
                                                     </StackPanel>
                                                     <ToggleSwitch Grid.Column="1" MinWidth="0" OnContent="" OffContent=""
                                                                   IsOn="{x:Bind IsOn, Mode=OneWay}"
+                                                                  Visibility="{x:Bind IsInstalled, Mode=OneWay}"
                                                                   Toggled="OtherAnticheat_Toggled" VerticalAlignment="Center" />
                                                 </Grid>
                                             </Border>

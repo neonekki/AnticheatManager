@@ -29,7 +29,7 @@ One-click control over **BIOS virtualization**, **Windows VBS / HVCI**, and **ke
 
 ## 📦 Download
 
-Grab the latest self-contained Windows x64 build from the [**Releases page**](https://github.com/neonekki/AnticheatManager/releases/latest):
+Grab the latest Windows x64 build from the [**Releases page**](https://github.com/neonekki/AnticheatManager/releases/latest). It needs the [.NET 8 Runtime](https://dotnet.microsoft.com/download/dotnet/8.0).
 
 1. Download **`AnticheatManager-win-x64.zip`** and extract it anywhere.
 2. Run **`AnticheatManager.exe`** *(prompts for Administrator rights to manage kernel services and DeviceGuard settings)*.
@@ -41,19 +41,13 @@ Grab the latest self-contained Windows x64 build from the [**Releases page**](ht
 
 Switch your entire machine between daily max-FPS gaming and strict competitive anticheat configurations in a single click — with a clear confirmation summary before anything is touched.
 
-| Profile | Target Use | VBS + HVCI | BIOS (IOMMU, SVM, NX) | FACEIT AC | Riot Vanguard | Other anticheats |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| **Normal** | Daily use & maximum FPS | `OFF` | `OFF` | `OFF` | `OFF` | unchanged |
-| **FACEIT** | Competitive CS2 | `ON` | `ON` | `ON` | `OFF` | unchanged |
-| **Valorant** | Riot Vanguard *(security follows `VALSEC`)* | `VALSEC` *(OFF by default)* | `VALSEC` | `OFF` | `ON` | unchanged |
-| **Tournament** | FACEIT and Vanguard on one setup | `ON` | `ON` | `ON` | `ON` | unchanged |
-| **Battlefield / CoD** | EA Javelin, Ricochet, Easy Anti-Cheat | unchanged | `ON` | `OFF` | `OFF` | `ON` |
-| **Virtual machines** | WSL2, VMware, emulators | `OFF` | `ON` | `OFF` | `OFF` | unchanged |
-| **Secure daily** | Browsing and work | `ON` | `ON` | `OFF` | `OFF` | unchanged |
-| **Offline** | Single player and mods | `OFF` | `OFF` | `OFF` | `OFF` | `OFF` |
+| Profile | Target Use | VBS + HVCI | BIOS (IOMMU, SVM, NX) | FACEIT AC | Riot Vanguard |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **Normal** | Daily use & maximum FPS | `OFF` | `OFF` | `OFF` | `OFF` |
+| **FACEIT** | Competitive CS2 | `ON` | `ON` | `ON` | `OFF` |
+| **Valorant** | Riot Vanguard *(security follows `VALSEC`)* | `VALSEC` *(OFF by default)* | `VALSEC` | `OFF` | `ON` |
 
-- **Battlefield / CoD** warns when Secure Boot is off. Battlefield 6 requires it. The app never changes Secure Boot.
-- **Offline** stops online games that use the disabled anticheats from starting. Click **Restore all** or apply **Battlefield / CoD** to turn the other anticheats back on.
+- Profiles never change the other anticheats. Use their switches in the Anticheats card.
 - BIOS, Windows and anticheat changes run at the same time. The activity log shows how long each profile took.
 
 > [!TIP]
@@ -101,17 +95,17 @@ flowchart LR
 ### Project Layout
 
 ```text
-src/AnticheatManager/
-├── Models/                 # AppSettings, LogEntry, Preset, StatusModels
-├── Services/
-│   ├── Bios/               # IBiosBackend, BiosBackendResolver, OEM WMI, Dynamic SCEWIN, Fallback
-│   ├── AnticheatServiceManager.cs
-│   ├── WindowsSecurityService.cs
-│   ├── SettingsService.cs
-│   └── ProcessRunner.cs
+src/AnticheatManager/       # The app
+├── Models/                 # Profiles, anticheat list, settings
+├── Services/               # Anticheat services, Windows security
+│   └── Bios/               # BIOS backends: OEM WMI, SCEWIN, read-only fallback
 ├── ViewModels/             # MainViewModel (CommunityToolkit.Mvvm)
-├── App.xaml                # True OLED Black / Carbon Gray theme resources
-└── MainWindow.xaml         # WinUI 3 single-page dashboard & activity log
+├── App.xaml                # Theme
+└── MainWindow.xaml         # Dashboard and activity log
+tests/SelfCheck/            # BIOS script checks: dotnet run --project tests/SelfCheck
+tools/                      # Optional SCEWIN files (not in the repo)
+assets/                     # README images
+dist/                       # Your published build (not in the repo)
 ```
 
 ---
@@ -134,9 +128,8 @@ dotnet build -c Release
 ### Publish (Self-Contained, Unpackaged)
 
 ```powershell
-cd src/AnticheatManager
-dotnet publish -c Release
-# Output: src/AnticheatManager/bin/Release/net8.0-windows10.0.19041.0/win-x64/publish/
+dotnet publish src/AnticheatManager -c Release -o dist/AnticheatManager
+# Output: dist/AnticheatManager/
 ```
 
 The published `AnticheatManager.exe` embeds `app.manifest` and requests **administrator privileges** (`requireAdministrator`) to manage kernel services, DeviceGuard registry keys, and firmware interfaces.
@@ -149,7 +142,9 @@ For dynamic NVRAM writes on supported AMI Aptio motherboards, place `SCEWIN_64.e
 
 ## 🧩 Other Anticheats
 
-Besides FACEIT and Vanguard, the app finds and can switch off these if installed: Easy Anti-Cheat, BattlEye, EA Javelin, ESEA, PunkBuster, nProtect GameGuard, XIGNCODE3, HoYoverse anticheat, Tencent ACE, EQU8, NetEase Anti-Cheat, Denuvo Anti-Cheat, Ricochet and Tencent TenProtect. Two profiles change them: **Battlefield / CoD** turns the disabled ones back on, and **Offline** turns them all off.
+Besides FACEIT and Vanguard, the Anticheats card lists these and can switch off any that are installed: Easy Anti-Cheat, BattlEye, EA Javelin, Ricochet, Tencent ACE, HoYoverse, NetEase, Denuvo, nProtect GameGuard, XIGNCODE3, Uncheater, Zakynthos, PunkBuster, ESEA, Esportal, EMAC, Akros, EQU8, RedKard, MY.GAMES, Nexon Game Security, AhnLab HackShield, X-Trap, SARD, 4game Frost Guard, Tencent TenProtect, KSophon, Seasun Protect, IronShield and WFSDrv.
+
+Service names mostly follow the public [HWID-Privacy anticheat database](https://github.com/Fundryi/HWID-Privacy/blob/HEAD/app/rust/assets/anticheat-database.json) and [kac-inspector signatures](https://github.com/gmh5225/awesome-game-security/blob/HEAD/archive/saadahmedscse/kac-inspector.txt). Most are not tested on real installs. Anticheats without a service or driver (such as VAC) are not listed.
 
 Turning one off saves each service's original startup type to `C:\ProgramData\AnticheatManager\backup_<name>.json`. To get them back:
 

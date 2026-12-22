@@ -54,22 +54,39 @@ public sealed class AnticheatTarget
         starts: new Dictionary<string, int> { ["vgc"] = 3, ["vgk"] = 0 });
 
     // Extra anticheats: game-launched (manual start) unless noted. Not touched by profiles.
+    // Only ones that install a Windows service or driver. Prefixes must be specific enough not to hit other software.
     public static readonly AnticheatTarget[] Others =
     {
         new("eac", "Easy Anti-Cheat", new[] { "EasyAntiCheat" }),
         new("battleye", "BattlEye", new[] { "BEService", "BEDaisy" }),
         new("eaac", "EA Javelin", new[] { "EAAntiCheat" }),
-        new("esea", "ESEA", new[] { "ESEADriver" }),
-        new("punkbuster", "PunkBuster", new[] { "PnkBstrA", "PnkBstrB" }, defaultStart: 2),
-        new("gameguard", "nProtect GameGuard", new[] { "npggsvc", "GameMon" }),
-        new("xigncode", "XIGNCODE3", new[] { "xhunter" }),
-        new("mhyprot", "HoYoverse anticheat", new[] { "mhyprot", "HoYoKProtect" }),
-        new("ace", "Tencent ACE", new[] { "ACE-BASE", "ACE-GAME", "AntiCheatExpert" }),
-        new("equ8", "EQU8", new[] { "EQU8_HELPER" }),
+        new("ricochet", "Ricochet (Call of Duty)", new[] { "atvi-randgrid", "atvi-brynhildr", "randgrid" }),
+        new("ace", "Tencent ACE", new[] { "ACE-BASE", "ACE-GAME", "ACE-BOOT", "ACE-CORE", "ACE-SSC", "AntiCheatExpert", "SGuard" }),
+        new("mhyprot", "HoYoverse anticheat", new[] { "mhyprot", "HoYoKProtect", "HoYoProtect" }),
         new("neac", "NetEase Anti-Cheat", new[] { "NeacSafe" }),
-        new("denuvo", "Denuvo Anti-Cheat", new[] { "denuvo-anticheat" }),
-        new("ricochet", "Ricochet (Call of Duty)", new[] { "atvi-randgrid" }),
-        new("tenprotect", "Tencent TenProtect", new[] { "TesSafe", "TP3Helper" })
+        new("denuvo", "Denuvo Anti-Cheat", new[] { "Denuvo Anti-Cheat", "denuvo-anti-cheat", "denuvo-anticheat" }),
+        new("gameguard", "nProtect GameGuard", new[] { "npggsvc", "npptNT", "GameMon" }),
+        new("xigncode", "XIGNCODE3", new[] { "xhunter" }),
+        new("uncheater", "Uncheater", new[] { "uncheater", "ucldr" }),
+        new("zakynthos", "Zakynthos (PUBG)", new[] { "zksvc", "zakynthos", "navagio" }),
+        new("punkbuster", "PunkBuster", new[] { "PnkBstr" }, defaultStart: 2),
+        new("esea", "ESEA", new[] { "ESEADriver" }),
+        new("esportal", "Esportal", new[] { "EspoDriver", "Esportal" }),
+        new("emac", "EMAC (Gamers Club)", new[] { "EMAC-", "GCSYS" }),
+        new("akros", "Akros", new[] { "Akros" }),
+        new("equ8", "EQU8", new[] { "EQU8" }),
+        new("redkard", "RedKard", new[] { "RedKard" }),
+        new("mrac", "MY.GAMES Anti-Cheat", new[] { "mracdrv", "mracsvc", "myacdrv", "myacsvc" }),
+        new("ngs", "Nexon Game Security", new[] { "BlackCipher", "BlackCat" }),
+        new("hackshield", "AhnLab HackShield", new[] { "EagleNT", "EagleXNt", "EagleX64" }),
+        new("xtrap", "X-Trap", new[] { "XTrapD", "XDva" }),
+        new("sard", "SARD", new[] { "SARD" }),
+        new("frost", "4game Frost Guard", new[] { "frostdrv", "frost64", "frost_" }),
+        new("tenprotect", "Tencent TenProtect", new[] { "TesSafe", "TP3Helper", "TenSafe", "TerSafe", "GameTerSafe" }),
+        new("ksophon", "KSophon", new[] { "KSophon", "GameDriverX64" }),
+        new("seasun", "Seasun Protect", new[] { "SeasunProtect" }),
+        new("ironshield", "IronShield (Dark and Darker)", new[] { "IronShield" }),
+        new("wfsdrv", "WFSDrv", new[] { "wfsdrv" })
     };
 
     public static IEnumerable<AnticheatTarget> All => new[] { Faceit, Vanguard }.Concat(Others);

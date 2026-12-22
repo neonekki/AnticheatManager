@@ -119,9 +119,6 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     public partial string ActivePresetLabel { get; set; }
 
-    [ObservableProperty]
-    public partial bool HasOtherAnticheats { get; set; }
-
     /// <summary>True when any installed anticheat is disabled, so "Restore all" has work to do.</summary>
     [ObservableProperty]
     public partial bool CanRestoreAnticheats { get; set; }
@@ -373,9 +370,10 @@ public partial class MainViewModel : ObservableObject
             VanguardOn = vanguard.Enabled;
             (VanguardBrush, VanguardBgBrush) = BadgeForAnticheat(vanguard);
 
+            // Installed ones first; the sort is stable, so the rest keep the list's order.
             var others = AnticheatTarget.Others
                 .Select(target => (Target: target, Status: statuses[target]))
-                .Where(item => item.Status.Installed)
+                .OrderByDescending(item => item.Status.Installed)
                 .ToList();
 
             SyncOtherAnticheats(others);
@@ -708,13 +706,14 @@ public partial class MainViewModel : ObservableObject
         {
             var (_, status) = found[i];
             var item = OtherAnticheats[i];
-            item.Status = status.Disabled ? "OFF" : "ON";
-            item.Detail = $"{(status.Disabled ? "Disabled" : status.Running ? "Running" : "Enabled")} · {status.Detail}";
+            item.Status = !status.Installed ? "NOT INSTALLED" : status.Disabled ? "OFF" : "ON";
+            item.Detail = !status.Installed
+                ? "Not installed"
+                : $"{(status.Disabled ? "Disabled" : status.Running ? "Running" : "Enabled")} · {status.Detail}";
+            item.IsInstalled = status.Installed;
             item.IsOn = status.Enabled;
             (item.Brush, item.BgBrush) = BadgeForAnticheat(status);
         }
-
-        HasOtherAnticheats = OtherAnticheats.Count > 0;
     }
 
     /// <summary>Bullet list of what a profile will do on this PC, plus its warnings.</summary>
@@ -755,30 +754,8 @@ public partial class MainViewModel : ObservableObject
             Add("Riot Vanguard", definition.Vanguard);
         }
 
-        var others = OtherAnticheats.Where(item => !Matches(definition.Others, item.IsOn)).Select(item => item.Name).ToList();
-        if (others.Count > 0)
-        {
-            Add(string.Join(", ", others), definition.Others);
-        }
-
-        var text = string.Join("\n", lines);
-        if (definition.Others == ChangeAction.Off)
-        {
-            text += "\n\nOnline games that use these anticheats will not start until \"Restore all\" or a profile that uses them turns them back on.";
-        }
-
-        if (SecureBootWarning(definition) is { } warning)
-        {
-            text += $"\n\n{warning}";
-        }
-
-        return text + "\n\nThe changes take effect after a restart.";
+        return string.Join("\n", lines) + "\n\nThe changes take effect after a restart.";
     }
-
-    private static string? SecureBootWarning(PresetDefinition definition) =>
-        definition.NeedsSecureBoot && FirmwareInfo.GetSecureBootText() != "On"
-            ? "Secure Boot is not on. These games need it, and Battlefield 6 will not start without it. Turn it on in BIOS setup."
-            : null;
 
     /// <returns>True when every step succeeded, so the caller may restart.</returns>
     public async Task<bool> ApplyPresetAsync(PresetDefinition definition)
@@ -791,11 +768,6 @@ public partial class MainViewModel : ObservableObject
         IsBusy = true;
         var timer = Stopwatch.StartNew();
         AddLog($"Preset {definition.Name}: {definition.Summary}");
-        if (SecureBootWarning(definition) is { } warning)
-        {
-            AddLog(warning, LogLevel.Warning);
-        }
-
         var failures = 0;
 
         try
@@ -821,11 +793,6 @@ public partial class MainViewModel : ObservableObject
                 steps.Add(SetAnticheatCoreAsync(AnticheatTarget.Vanguard, definition.Vanguard == ChangeAction.On));
             }
 
-            if (definition.Others != ChangeAction.Keep)
-            {
-                steps.Add(SetOtherAnticheatsCoreAsync(definition.Others == ChangeAction.On));
-            }
-
             StatusLine = $"Applying {definition.Name}…";
             failures = (await Task.WhenAll(steps)).Sum();
 
@@ -849,24 +816,6 @@ public partial class MainViewModel : ObservableObject
             ? $"Preset {definition.Name} applied — reboot required"
             : $"Preset {definition.Name} applied with errors — see log";
         return failures == 0;
-    }
-
-    /// <summary>On restores the disabled ones, off disables every installed one.</summary>
-    private async Task<int> SetOtherAnticheatsCoreAsync(bool enable)
-    {
-        try
-        {
-            var statuses = await _anticheat.GetStatusesAsync();
-            var results = await Task.WhenAll(AnticheatTarget.Others
-                .Where(target => statuses[target].Installed && (!enable || statuses[target].Disabled))
-                .Select(target => SetAnticheatCoreAsync(target, enable)));
-            return results.Sum();
-        }
-        catch (Exception ex)
-        {
-            AddLog($"Other anticheats change failed: {ex.Message}", LogLevel.Error);
-            return 1;
-        }
     }
 
     public async Task SetBiosSettingAsync(BiosSetting setting, bool enable)
@@ -1115,7 +1064,6 @@ public partial class MainViewModel : ObservableObject
         && Matches(definition.Security, HvciOn)
         && (!FaceitInstalled || Matches(definition.Faceit, FaceitOn))
         && (!VanguardInstalled || Matches(definition.Vanguard, VanguardOn))
-        && OtherAnticheats.All(item => Matches(definition.Others, item.IsOn))
         && (!CanWriteBios || (MatchesBios(definition.Bios, BiosIommu) && MatchesBios(definition.Bios, BiosSvm)));
 
     private static bool Matches(ChangeAction action, bool isOn) =>

@@ -64,7 +64,6 @@ public partial class PresetItem : ObservableObject
             Add("SEC", Definition.Security, Color.FromArgb(255, 52, 211, 153));
             Add("FACEIT", Definition.Faceit, Color.FromArgb(255, 251, 146, 60));
             Add("VGK", Definition.Vanguard, Color.FromArgb(255, 251, 113, 133));
-            Add("OTHER", Definition.Others, Color.FromArgb(255, 56, 189, 248));
             return chips;
 
             void Add(string label, ChangeAction action, Color onColor)
